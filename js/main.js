@@ -1228,6 +1228,12 @@ class Application extends EventTarget {
     // Replaced by initializeToasts; fallback for very early errors.
     console.log(`[toast:${options.kind ?? 'info'}] ${message}`);
   }
+
+  /** Dismiss the messages about media that could not be opened, now that some
+      media has loaded. */
+  dismissMediaLoadFailureToasts() {
+    // Replaced by initializeToasts; before that there are no toasts to dismiss.
+  }
 }
 
 /* ================== Bootstrap ================== */
@@ -1652,7 +1658,7 @@ async function loadImageSource(source, { name, sizeBytes, replaceMediaLayer = nu
           ? 'This file could not be found. It may have been moved, renamed, or deleted.'
           : 'The browser was blocked from reading this file. If it\'s a link or a '
             + 'shortcut, try loading the original file instead.',
-        { kind: 'error', sticky: true });
+        { kind: 'error', sticky: true, dismissOnMediaLoad: true });
         return;
       }
     }
@@ -1662,7 +1668,8 @@ async function loadImageSource(source, { name, sizeBytes, replaceMediaLayer = nu
     bitmap = await createImageBitmap(blob);
   } catch (error) {
     console.error('Image failed to load.', error);
-    app.showToast(`Could not open ${name}: ${error?.message ?? error}`, { kind: 'error' });
+    app.showToast(`Could not open ${name}: ${error?.message ?? error}`,
+      { kind: 'error', dismissOnMediaLoad: true });
     return;
   }
 
@@ -1691,6 +1698,7 @@ async function loadImageSource(source, { name, sizeBytes, replaceMediaLayer = nu
     dimJoiningMediaLayer(imageLayer);
   }
   updateDropHint();
+  app.dismissMediaLoadFailureToasts();
   app.setActiveLayer(imageLayer.id);
   app.dispatchEvent(new CustomEvent('layers-changed'));
 }
@@ -1756,7 +1764,8 @@ async function loadVideoSource(source, { name, sizeBytes, replaceMediaLayer = nu
     activeLoadIdentifiers.delete(loadIdentifier);
     clearIndexingStatus(loadIdentifier);
     hostElement.remove();
-    reportVideoLoadFailure(error, { introduction: `Could not open ${name}:` });
+    reportVideoLoadFailure(error,
+      { introduction: `Could not open ${name}:`, dismissOnMediaLoad: true });
   }
 }
 
@@ -1801,12 +1810,15 @@ async function loadMediaIntoWorkspace(source, meta, kind) {
     re-encode command that fixes it. So it gets a sticky toast the user
     dismisses when done reading, rather than one racing an eight-second timer.
     Anything else thrown (including everything from pre-2.4 engines) still has
-    only a message never written for users, which keeps the old lead-in. */
-function reportVideoLoadFailure(error, { introduction } = {}) {
+    only a message never written for users, which keeps the old lead-in.
+    `dismissOnMediaLoad` is for a chosen file that did not open, whose message
+    is moot once other media loads; the decoder of an already open file failing
+    leaves it off. */
+function reportVideoLoadFailure(error, { introduction, dismissOnMediaLoad = false } = {}) {
   console.error('Video failed to load.', error);
   if (error?.name !== 'UnplayableClipError') {
     app.showToast(`${introduction ?? 'Could not open the video:'} ${error?.message ?? error}`,
-      { kind: 'error' });
+      { kind: 'error', dismissOnMediaLoad });
     return;
   }
   // The engine prefixes messages with the throwing function's name
@@ -1815,7 +1827,7 @@ function reportVideoLoadFailure(error, { introduction } = {}) {
   const composedMessage = String(error.message).replace(/^\w+: /, '');
   const displayMessage = composedMessage.charAt(0).toUpperCase() + composedMessage.slice(1);
   app.showToast(introduction ? `${introduction} ${displayMessage}` : displayMessage,
-    { kind: 'error', sticky: true });
+    { kind: 'error', sticky: true, dismissOnMediaLoad });
 }
 
 /* ---------- Indexing progress ---------- */
@@ -2018,6 +2030,7 @@ function attachEngine(engine, { name, sizeBytes, source, hostElement, loadIdenti
   // matching the primary's playhead.
   if (!becomesPrimary) app.synchronizeFollowerVideos();
   updateDropHint();
+  app.dismissMediaLoadFailureToasts();
 
   if (engine.frameIndexIsExact === false) {
     app.showToast(`${name}: this clip could not be indexed — frame numbers are approximate.`,
@@ -2145,6 +2158,7 @@ async function relinkVideoLayer(videoLayer, file) {
     videoLayer.mediaInformation = { ...videoLayer.mediaInformation, name: file.name, sizeBytes: file.size };
     if (engine.frameIndexState !== 'growing') clearIndexingStatus(loadIdentifier);
     installReplacementEngine(videoLayer, engine, frameBeforeFailure);
+    app.dismissMediaLoadFailureToasts();
     if (videoLayer !== app.primaryVideoLayer) app.synchronizeFollowerVideos();
     if (previousSizeBytes != null && previousSizeBytes !== file.size) {
       app.showToast(`${file.name} is not the same size as the file it replaces, so it may be `
@@ -2153,7 +2167,8 @@ async function relinkVideoLayer(videoLayer, file) {
   } catch (error) {
     activeLoadIdentifiers.delete(loadIdentifier);
     clearIndexingStatus(loadIdentifier);
-    reportVideoLoadFailure(error, { introduction: `Could not open ${file.name}:` });
+    reportVideoLoadFailure(error,
+      { introduction: `Could not open ${file.name}:`, dismissOnMediaLoad: true });
   }
 }
 

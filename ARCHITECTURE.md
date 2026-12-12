@@ -439,10 +439,14 @@ app.currentFrame;                    // engine.currentFrame or 0
 app.syncedPaintedFrame;              // last frame actually PAINTED during synced
                                      // playback; render overlays off this, not
                                      // currentFrame, which runs ahead under load
-app.showToast(message, { kind, sticky, action } = {});
+app.showToast(message, { kind, sticky, action, dismissOnMediaLoad } = {});
                                      // kind: 'info' | 'warning' | 'error';
                                      // action: { label, onSelect } adds a
-                                     // button (and makes the toast sticky)
+                                     // button (and makes the toast sticky);
+                                     // dismissOnMediaLoad: for media that could
+                                     // not be opened, dismisses the toast once
+                                     // any new media loads
+app.dismissMediaLoadFailureToasts(); // called by each successful media load
 app.markDocumentChanged();           // dispatches 'document-changed', flags
                                      // unsaved changes (hasUnsavedChanges)
 app.saveAnnotationsInBrowser();      // the Save button

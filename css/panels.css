@@ -51,8 +51,8 @@
   background: color-mix(in srgb, var(--error) 16%, var(--surface-raised));
 }
 
-/* A sticky toast (see toasts.js) stays until its close button is clicked and
-   keeps its text selectable, so a command inside it can be copied out. */
+/* A sticky toast (see toasts.js) has no timeout and keeps its text
+   selectable, so a command inside it can be copied out. */
 .toast-sticky {
   cursor: auto;
   user-select: text;

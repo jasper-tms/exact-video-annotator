@@ -81,6 +81,13 @@ A plugin from a `?plugin=` link wins over an installed plugin with the same id,
 whichever of the two finishes loading first.
 
 ```sh
+node test/load-failure-message-test.mjs
+```
+
+The message about a video or image that could not be opened fades out once any
+media loads, while unrelated messages stay.
+
+```sh
 node test/growing-index-test.mjs
 ```
 

@@ -4,14 +4,18 @@
 // container is pointer-events: none (see style.css) so it never blocks the
 // canvas; each toast opts back into pointer events so its click still works.
 //
-// A sticky toast ({ sticky: true }) has no timeout and dismisses only from its
-// own close button, leaving its text selectable — for messages meant to be read
+// A sticky toast ({ sticky: true }) has no timeout and the user dismisses it only
+// from its own close button, leaving its text selectable — for messages meant to be read
 // slowly or copied from, like a load refusal carrying an ffmpeg command.
 //
 // An action ({ action: { label, onSelect } }) adds a button that runs onSelect
 // and dismisses the toast — for a problem the user can fix from right there,
 // like choosing a video's file again after it was moved. A toast offering an
 // action is always sticky: the offer should not vanish on a timer.
+//
+// A toast about media that could not be opened ({ dismissOnMediaLoad: true })
+// also dismisses, sticky or not, once some media does load, which
+// app.dismissMediaLoadFailureToasts() announces.
 
 const MAXIMUM_VISIBLE_TOASTS = 4;
 const DEFAULT_DURATION_MILLISECONDS = 4000;
@@ -45,14 +49,25 @@ export function initializeToasts(app, containerElement) {
     setTimeout(removeFromDocument, FADE_OUT_FALLBACK_MILLISECONDS);
   }
 
-  app.showToast = (message, { kind = 'info', sticky = false, action = null } = {}) => {
+  app.dismissMediaLoadFailureToasts = () => {
+    // Over a copy, since dismissing removes the toast from liveToasts.
+    for (const toast of [...liveToasts]) {
+      if (toast.dismissOnMediaLoad) dismiss(toast);
+    }
+  };
+
+  app.showToast = (message, {
+    kind = 'info', sticky = false, action = null, dismissOnMediaLoad = false,
+  } = {}) => {
     const toast = document.createElement('div');
     toast.className = `toast toast-${kind}`;
+    toast.dismissOnMediaLoad = dismissOnMediaLoad;
     if (action) sticky = true;
 
     if (sticky) {
       // A whole-body click target would eat the click that was trying to
-      // select text, so a sticky toast dismisses only from its close button.
+      // select text, so only the close button of a sticky toast dismisses it
+      // on a click.
       toast.classList.add('toast-sticky');
       const messageElement = document.createElement('span');
       messageElement.textContent = message;
