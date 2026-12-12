@@ -90,6 +90,8 @@ export function createFloatingWindow(app, {
   }
 
   element.addEventListener('pointerdown', (event) => {
+    // Not the right button: its menu can keep the release from reaching us.
+    if (event.button !== 0) return;
     const resizing = event.target === resizeGrip;
     if (!resizing && event.target !== titleBar) return;
     event.preventDefault();
@@ -107,6 +109,8 @@ export function createFloatingWindow(app, {
 
   element.addEventListener('pointermove', (event) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
+    // The button is up, so its release never reached us: the drag is over.
+    if ((event.buttons & 1) === 0) { endDrag(event); return; }
     const point = stagePoint(event);
     const { rectangle } = drag;
     if (!drag.resizing) {
@@ -133,6 +137,8 @@ export function createFloatingWindow(app, {
   }
   element.addEventListener('pointerup', endDrag);
   element.addEventListener('pointercancel', endDrag);
+  // Also follows an ordinary release, when the drag has already ended.
+  element.addEventListener('lostpointercapture', endDrag);
 
   // Zoom the canvas from over the window too, as if the window weren't there.
   element.addEventListener('wheel', (event) => {

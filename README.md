@@ -88,6 +88,13 @@ The message about a video or image that could not be opened fades out once any
 media loads, while unrelated messages stay.
 
 ```sh
+node test/lost-release-test.mjs
+```
+
+Dragging a floating window or the sliding panel ends even if the page never
+hears that the mouse button was released.
+
+```sh
 node test/growing-index-test.mjs
 ```
 

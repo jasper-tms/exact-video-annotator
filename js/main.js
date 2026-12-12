@@ -2544,6 +2544,9 @@ scrollToggleButton.addEventListener('click', () => {
 // vertical swipe there already scrolls the page natively, with momentum.
 function makeSlidingPanelDragHandle(element, isHandle) {
   let drag = null;
+  const endDrag = (event) => {
+    if (drag?.pointerId === event.pointerId) drag = null;
+  };
   element.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch' || event.button !== 0 || !isHandle(event.target)) return;
     event.preventDefault();
@@ -2552,13 +2555,13 @@ function makeSlidingPanelDragHandle(element, isHandle) {
   });
   element.addEventListener('pointermove', (event) => {
     if (drag?.pointerId !== event.pointerId) return;
+    // The button is up, so its release never reached us: the drag is over.
+    if ((event.buttons & 1) === 0) { endDrag(event); return; }
     window.scrollTo({ top: drag.startScrollTop - (event.clientY - drag.startY), behavior: 'instant' });
   });
-  const endDrag = (event) => {
-    if (drag?.pointerId === event.pointerId) drag = null;
-  };
   element.addEventListener('pointerup', endDrag);
   element.addEventListener('pointercancel', endDrag);
+  element.addEventListener('lostpointercapture', endDrag);
 }
 // The bar itself and the strip's empty space past the last tab (when the
 // tabs overflow, the strip has no empty space and only the bar's own gaps are
