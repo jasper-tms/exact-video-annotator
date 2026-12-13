@@ -36,7 +36,7 @@ function scratchContextOfSize(width, height) {
  *   cross-origin video the browser refuses to let the page read back).
  */
 export function readFrameLuminancePatch(app, boundsInVideoPixels, marginPixels) {
-  const engine = videoLayerOf(app).engine;
+  const engine = frontmostVideoLayer(app).engine;
   const element = engine?.displayElement;
   if (!element) throw new Error('no video frame is on screen');
 
@@ -121,27 +121,27 @@ export function createLuminanceSampler(patch) {
 
 /* ---------- Layer-local ↔ video-pixel coordinates ---------- */
 
-/** The video a fit reads its pixels from: the TOPMOST VISIBLE video layer —
-    the one whose picture is actually in front of the user — falling back to
-    the topmost video when every video is hidden. Both the pixels read and the
-    layer-local ↔ video-pixel conversions below go through this same layer, so
-    a fit is always against the image it appears on top of. */
-function videoLayerOf(app) {
+/** The video whose pixels are read: the frontmost visible one, the picture
+    actually in front of the user, or the frontmost of all when every video is
+    hidden. The first video layer is the frontmost (see "Stacking, precedence,
+    and opacity" in ARCHITECTURE.md). Both the pixels read and the layer-local ↔
+    video-pixel conversions below go through this same layer, so a fit is always
+    against the image it appears on top of. */
+export function frontmostVideoLayer(app) {
   const videoLayers = app.viewer.layers.filter((layer) => layer.type === 'video');
   if (videoLayers.length === 0) throw new Error('no video is open, so there is nothing to fit to');
-  return [...videoLayers].reverse().find((layer) => layer.visible && layer.opacity > 0)
-    ?? videoLayers[videoLayers.length - 1];
+  return videoLayers.find((layer) => layer.visible && layer.opacity > 0) ?? videoLayers[0];
 }
 
 /** Layer-local point → the upright source video's pixel grid. */
 export function videoPixelFromLayerPoint(app, layer, localPoint) {
   const world = app.worldFromLocal(layer, localPoint);
-  return app.localFromWorld(videoLayerOf(app), world);
+  return app.localFromWorld(frontmostVideoLayer(app), world);
 }
 
 /** The inverse of videoPixelFromLayerPoint. */
 export function layerPointFromVideoPixel(app, layer, videoPoint) {
-  const world = app.worldFromLocal(videoLayerOf(app), videoPoint);
+  const world = app.worldFromLocal(frontmostVideoLayer(app), videoPoint);
   return app.localFromWorld(layer, world);
 }
 
