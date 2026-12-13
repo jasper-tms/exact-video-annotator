@@ -42,6 +42,8 @@ import { initializeSync } from './sync/sync-engine.js';
 import { getSecondMediaBehavior, setSecondMediaBehavior } from './second-media-preference.js';
 import { promptForSecondMediaChoice } from './ui/second-media-prompt.js';
 import { drawPixelGrid } from './pixel-grid.js';
+import { copySelectedAnnotation, pasteCopiedAnnotation } from './annotation-clipboard.js';
+import { alignWithShortcut } from './alignment/align-after-paste.js';
 
 // examine.video (and its subdomains, e.g. www.examine.video) is the live site,
 // so index.html is written with its name, "Video Examiner", and shows it from
@@ -2748,9 +2750,18 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (commandOrControl) {
+    // Ctrl+A (on a Mac too, where Command+A is something else) aligns a
+    // just-pasted annotation while the box offering to is up.
+    if (event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === 'a' && alignWithShortcut()) {
+      event.preventDefault();
+      return;
+    }
     // Plugins may claim other Command/Control shortcuts (the court plugin's
-    // copy and paste, say); any they leave alone stay the browser's.
-    if (app.runKeyHandlers(event)) event.preventDefault();
+    // copy and paste, say) before the app's own copy and paste; any left alone
+    // stay the browser's.
+    if (app.runKeyHandlers(event)
+        || (event.key === 'c' && !event.shiftKey && copySelectedAnnotation(app))
+        || (event.key === 'v' && !event.shiftKey && pasteCopiedAnnotation(app))) event.preventDefault();
     return;
   }
 

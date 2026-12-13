@@ -95,6 +95,15 @@ Dragging a floating window or the sliding panel ends even if the page never
 hears that the mouse button was released.
 
 ```sh
+node test/align-test.mjs
+```
+
+Copying and pasting a point, line and polyline, and the box that offers to
+align a paste with the image: its buttons, its timer, and the alignment itself
+against `shifting_texture.mp4`, whose frames are one texture shifted by known
+fractions of a pixel.
+
+```sh
 node test/growing-index-test.mjs
 ```
 

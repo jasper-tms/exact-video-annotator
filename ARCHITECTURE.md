@@ -218,7 +218,55 @@ layer.commandDeleteVertex(itemId, vertexIndex);  // deleting below the minimum
                                                  // polyline) deletes the whole
                                                  // item instead
 layer.commandDeleteItem(itemId);
+
+// How just-pasted items can be aligned with the image (see "Copy, paste and
+// align" below); a plugin layer may override it:
+layer.alignmentChoices(items);
 ```
+
+### Copy, paste and align
+
+`js/annotation-clipboard.js` copies the selected point, line or polyline
+(`Cmd/Ctrl+C`) and pastes it at the same place on the current frame
+(`Cmd/Ctrl+V`), with its class, name and metadata. The copy lives in the page.
+`main.js` offers these keys to plugins first, so a plugin layer can have its
+own copy and paste.
+
+After a paste onto another frame, `offerAlignment`
+(`js/alignment/align-after-paste.js`) floats **one** box above what was pasted,
+with a button for each way to align it with the image, in case the camera moved
+slightly. `Ctrl+A` presses the first. The box closes after 5 seconds (a circle
+counts down), but not while the pointer is over it, when the circle turns into
+a red cross that closes it. It also closes when the frame changes or the pasted
+items go away. Aligning is an undo step of its own.
+
+The buttons come from `layer.alignmentChoices(items)`, the first one the
+default:
+
+```js
+[{
+  label: 'Align each point',
+  groupsName: 'points',          // what messages call the groups
+  groups: [{                     // each group moves as one
+    points: [{ itemId, vertexIndex }],   // what moves
+    region: [[[x, y], …], …],    // what image to follow: lists of positions
+  }],                            // joined by straight lines (layer-local)
+}]
+```
+
+A point offers "Align"; a line or polyline "Align whole shape" and "Align each
+point". Only the frame on screen can be read, so `captureForAlignment` keeps
+the image around an annotation when it is **copied**. Copying an annotation of
+another frame than the one on screen, or while playing, still works, but then
+pasting it offers no box.
+
+`js/alignment/find-shift.js` does the comparison, over the image within 30
+pixels of the group's region: it tries every whole-pixel shift up to 10 pixels
+along x and y, then refines the best to a fraction of a pixel. Pixels that
+changed a lot all count the same, so a player stepping in front doesn't pull
+the match. A poor match, or one hardly better than another, is refused and the
+group stays put. A layer without fractional coordinates moves by the nearest
+whole pixels. Like the line fitter's math, it has no DOM and no app.
 
 ### Polylines: open vs. closed
 
@@ -683,6 +731,15 @@ any point opens those layers as plain layers of their storage type, with a
 warning naming the plugin. Layers opened before their plugin finished loading
 are rebuilt as the plugin's when it arrives.
 
+### Aligning after a plugin's own paste
+
+A coordinates-layer plugin gets the app's copy, paste and align box as they
+are, and can override `alignmentChoices(items)`. One with its own copy and paste
+(the court keypoints plugin) uses `host.alignment`:
+`capture(layer, positions, frame)` when copying, whose result goes into
+`offer({ layer, capture, items, choices })` after pasting (see "Copy, paste and
+align"). `capture.problem` says why aligning won't be possible, or is null.
+
 ### Floating windows
 
 `createFloatingWindow(app, { title, content, aspectRatio, designWidth,
@@ -703,7 +760,7 @@ save the placement (e.g. in its layer options).
 `js/plugins/frame-pixels.js` is the shared way to read the pixels of the frame
 on screen (a luminance patch of the engine's display element, plus
 layer-local ↔ video-pixel conversions), for plugins whose logic looks at the
-image. With several videos open it reads the **topmost visible** video layer —
+image. With several videos open it reads the **frontmost visible** video layer —
 the picture actually in front of the user — using that same layer for both the
 pixels and the coordinate conversions. Its sampler honors the coordinate convention the video layer draws
 with: **integers sit at pixel corners** (pixel `k` spans `[k, k + 1)`, its
@@ -799,6 +856,8 @@ drive it with synthetic edges and stripes.
 | `Delete`/`Backspace` | delete selected item (or selected vertex) — works in any tool |
 | `Escape` | commit an in-progress line/polyline as an open shape (or cancel outright if too few vertices), else clear the selection |
 | `Cmd/Ctrl+Z`, `Shift+Cmd/Ctrl+Z` | undo, redo |
+| `Cmd/Ctrl+C`, `Cmd/Ctrl+V` | copy the selected point, line or polyline, and paste it onto the current frame (unless the active plugin layer has its own copy and paste) |
+| `Ctrl+A` | after a paste, while the align box is up: align in the first way it offers |
 | event-type hotkeys | user-defined, case-sensitive |
 
 Tool number keys are assigned by position, not written statically per tool —

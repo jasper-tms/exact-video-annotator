@@ -29,6 +29,7 @@ import { SegmentationLayer } from '../layers/segmentation-layer.js';
 import { FramesLayer } from '../layers/frames-layer.js';
 import { newId } from '../document.js';
 import { createFloatingWindow } from '../ui/floating-window.js';
+import { captureForAlignment, offerAlignment } from '../alignment/align-after-paste.js';
 import { registerPlugin } from './registry.js';
 import {
   authorizedPluginBaseUrl, hasSession, markSessionRefused, parsePrivatePluginUrl,
@@ -104,6 +105,11 @@ function makeHostApi(app, baseUrl) {
     newId,
     ui: {
       createFloatingWindow: (options) => createFloatingWindow(app, options),
+    },
+    // For plugins with their own copy and paste.
+    alignment: {
+      capture: (layer, positions, frame) => captureForAlignment(app, layer, positions, frame),
+      offer: (options) => offerAlignment(app, options),
     },
   };
 }

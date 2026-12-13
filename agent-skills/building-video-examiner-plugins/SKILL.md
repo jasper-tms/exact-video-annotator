@@ -207,6 +207,7 @@ host.app;                // the app itself (see "The app" below)
 host.layers;             // { Layer, CoordinatesLayer, SegmentationLayer, FramesLayer }
 host.newId();            // a fresh unique id for an item or class
 host.ui.createFloatingWindow(options);   // a panel floating over the frame (see below)
+host.alignment;          // { capture, offer }: aligning pasted annotations (see below)
 ```
 
 ### The plugin description
@@ -308,6 +309,8 @@ beforeShapeCommitted(app, vertices, kind)        // last chance to adjust a shap
 afterItemDragged(app, itemId)                    // after the user drags an item or a vertex
 refitItem(app, itemId)                           // the `r` key on a selected item; return true if
                                                  // you changed its geometry
+alignmentChoices(items)                          // the buttons offered after a paste (see "Copy,
+                                                 // paste and align")
 ```
 
 `worldPoint` is in the canvas's shared coordinates; convert it to your layer's
@@ -346,6 +349,36 @@ dragging) is already part of their action and needs no command of its own.
 Command/Control shortcuts other than undo and redo. Check that your layer is
 `app.activeLayer` before acting, return `true` only for keys you handle, and
 leave keys alone while `app.isTypingTarget(event)` is true.
+
+### Copy, paste and align
+
+On a coordinates layer, Command/Control+C copies the selected annotation and
+Command/Control+V pastes it onto the current frame. A box then offers to align
+it with the image, in case the camera moved slightly since the frame it was
+copied from. Your layer gets all this without doing anything. To offer other
+ways to align, define `alignmentChoices(items)` on it, which returns one entry
+per button (Ctrl+A presses the first):
+
+```js
+[{ label: 'Align each point',
+   groupsName: 'points',                  // what messages call the groups
+   groups: [{                             // each group moves as one
+     points: [{ itemId, vertexIndex }],   // the vertices to move
+     region: [[[x, y], [x, y]], [[x, y]]] // the image to follow: lines through
+   }] }]                                  // these positions, or single spots
+```
+
+If your plugin handles copy and paste itself (its key handler is asked first),
+call `host.alignment` for the same box:
+
+```js
+const capture = host.alignment.capture(layer, positions, frame);  // when copying: keeps the
+                                          // image around the positions. capture.problem says
+                                          // why it couldn't, or is null.
+host.alignment.offer({ layer, capture, items, choices });         // after pasting `items`
+```
+
+Older versions of the app have no `host.alignment`, so check for it.
 
 ### Floating windows
 

@@ -376,6 +376,37 @@ export class CoordinatesLayer extends Layer {
     if (wasClosed) item.vertices[item.vertices.length - 1] = [snapped.x, snapped.y];
   }
 
+  /**
+   * The ways to align just-pasted items with the image, one button each in the
+   * box that appears above them (see js/alignment/align-after-paste.js), the
+   * first being the default. A choice is { label, groups, groupsName }: each
+   * group moves as one, by the shift of the image around its `region` (lists
+   * of positions joined by straight lines), and `groupsName` is what messages
+   * call them. A plugin layer may override this.
+   */
+  alignmentChoices(items) {
+    // A closed polyline's last vertex is its first again and moves with it.
+    const movableCount = (item) => item.vertices.length - (isClosedPolyline(item) ? 1 : 0);
+    const groupOf = (item, vertexIndexes, path) => ({
+      points: vertexIndexes.map((vertexIndex) => ({ itemId: item.id, vertexIndex })),
+      region: [path.map(([x, y]) => [x, y])],
+    });
+    const indexesOf = (item) => Array.from({ length: movableCount(item) }, (_, index) => index);
+    const whole = items.map((item) => groupOf(item, indexesOf(item), item.vertices));
+    if (items.every((item) => item.kind === 'point')) {
+      return [{ label: 'Align', groups: whole, groupsName: 'points' }];
+    }
+    return [
+      { label: 'Align whole shape', groups: whole, groupsName: 'shapes' },
+      {
+        label: 'Align each point',
+        groups: items.flatMap((item) => indexesOf(item).map(
+          (vertexIndex) => groupOf(item, [vertexIndex], [item.vertices[vertexIndex]]))),
+        groupsName: 'points',
+      },
+    ];
+  }
+
   commandInsertVertex(itemId, segmentIndex, localPoint) {
     const item = this.getItem(itemId);
     if (!item) return null;
