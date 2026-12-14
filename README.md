@@ -91,8 +91,8 @@ media loads, while unrelated messages stay.
 node test/lost-release-test.mjs
 ```
 
-Dragging a floating window or the sliding panel ends even if the page never
-hears that the mouse button was released.
+Dragging a floating window, the sliding panel or the scrubber ends even if the
+page never hears that the mouse button was released.
 
 ```sh
 node test/align-test.mjs

@@ -72,8 +72,14 @@ export function initializeTransport(app, containerElement) {
   // Holding the scrubber suspends playback; releasing it resumes. It also
   // suspends the seek-pending video dimming (see app.setScrubDragActive) —
   // rapid-fire seeks mid-drag are expected to lag a little, and dimming on
-  // every intermediate tick would be noise, not signal.
-  scrubber.addEventListener('pointerdown', () => {
+  // every intermediate tick would be noise, not signal. Tracking mode waits
+  // for the release too, so a scrub that never ended would block stepping.
+  let scrubbingPointerId = null;
+  scrubber.addEventListener('pointerdown', (event) => {
+    // Not a right click, nor a control-click, which is one on a Mac: its menu
+    // can keep the release from reaching us.
+    if (event.button !== 0 || event.ctrlKey) return;
+    scrubbingPointerId = event.pointerId;
     app.setScrubDragActive(true);
     if (app.isPlaying) {
       scrubbingWasPlaying = true;
@@ -83,15 +89,25 @@ export function initializeTransport(app, containerElement) {
   scrubber.addEventListener('input', () => {
     app.seekToFrame(Number(scrubber.value));
   });
-  scrubber.addEventListener('pointerup', () => {
+  function endScrub(event) {
+    if (scrubbingPointerId === null || event.pointerId !== scrubbingPointerId) return;
+    scrubbingPointerId = null;
     app.setScrubDragActive(false);
     if (scrubbingWasPlaying) {
       scrubbingWasPlaying = false;
       app.startPlayback();
       updateControls();
     }
-  });
-  scrubber.addEventListener('pointercancel', () => app.setScrubDragActive(false));
+  }
+  scrubber.addEventListener('pointerup', endScrub);
+  scrubber.addEventListener('pointercancel', endScrub);
+  // Also follows an ordinary release, when the scrub has already ended.
+  scrubber.addEventListener('lostpointercapture', endScrub);
+  // The button is up, so its release never reached us: the scrub is over. On
+  // the window, as the pointer may be anywhere by then.
+  window.addEventListener('pointermove', (event) => {
+    if ((event.buttons & 1) === 0) endScrub(event);
+  }, { capture: true });
   // The range input's own arrow-key handling ignores our frame semantics and
   // would double-handle the global shortcuts; keep focus off it.
   scrubber.addEventListener('keydown', (event) => event.preventDefault());

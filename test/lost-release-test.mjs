@@ -1,6 +1,7 @@
 // A drag ends even if the page never hears that the mouse button was released:
-// moving or resizing a floating window, and dragging the sliding panel. Without
-// that, merely passing the cursor over a window goes on resizing it.
+// moving or resizing a floating window, dragging the sliding panel, and dragging
+// the scrubber. Without that, merely passing the cursor over a window goes on
+// resizing it, and tracking mode waits forever for the scrubber to be let go.
 //
 // Run:  node test/lost-release-test.mjs
 
@@ -120,6 +121,51 @@ try {
     await page.mouse.move(readout.x, readout.y + 4, { steps: 4 });
     check(await scrollTop() === released, `dragging the sliding panel stops after ${description}`);
   }
+
+  /* The scrubber */
+
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.setInputFiles('#media-file-input', path.join(repositoryRoot, 'test', 'shifting_texture.mp4'));
+  await page.waitForFunction(() => window.exactVideoAnnotator.engine?.numFrames === 5, undefined, { timeout: 20000 });
+  const isScrubbing = () => page.evaluate(() => window.exactVideoAnnotator.isScrubbing);
+  const isPlaying = () => page.evaluate(() => window.exactVideoAnnotator.isPlaying);
+  const scrubberMiddle = await middleOf('.transport-scrubber');
+  /** Move the mouse over the canvas, with no button pressed. */
+  const moveOverCanvas = async () => {
+    await page.mouse.move(scrubberMiddle.x, scrubberMiddle.y - 200);
+    await page.mouse.move(scrubberMiddle.x + 20, scrubberMiddle.y - 200);
+  };
+
+  for (const [lostEvents, description] of lostEventCases) {
+    await page.keyboard.press('Space');
+    check(await isPlaying(), 'the video plays');
+    await page.mouse.move(scrubberMiddle.x, scrubberMiddle.y);
+    await page.mouse.down();
+    await page.mouse.move(scrubberMiddle.x + 60, scrubberMiddle.y - 100, { steps: 4 });
+    check(await isScrubbing() && !await isPlaying(), 'holding the scrubber scrubs and suspends playback');
+    await swallowEvents(lostEvents);
+    await page.mouse.up();
+    await swallowEvents([]);
+    await moveOverCanvas();
+    check(!await isScrubbing() && await isPlaying(), `scrubbing ends and playback resumes after ${description}`);
+    await page.keyboard.press('Space');
+  }
+
+  await dragWithLostEvents(scrubberMiddle, { x: 0, y: -100 }, [], 'right');
+  check(!await isScrubbing(), 'the right button does not start scrubbing');
+  // A control-click, whose release a Mac's menu can swallow.
+  await page.evaluate(() => document.querySelector('.transport-scrubber').dispatchEvent(
+    new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, button: 0, buttons: 1, ctrlKey: true })));
+  check(!await isScrubbing(), 'nor does a control-click');
+
+  // Disabling the scrubber keeps it from hearing the release elsewhere.
+  await page.mouse.move(scrubberMiddle.x, scrubberMiddle.y);
+  await page.mouse.down();
+  await page.evaluate(() => { document.querySelector('.transport-scrubber').disabled = true; });
+  await page.mouse.move(scrubberMiddle.x, scrubberMiddle.y - 100, { steps: 4 });
+  await page.mouse.up();
+  await moveOverCanvas();
+  check(!await isScrubbing(), 'scrubbing ends when the scrubber is disabled while held');
 
   check(pageErrors.length === 0, `there are no page errors (${pageErrors.join('; ')})`);
 } finally {
