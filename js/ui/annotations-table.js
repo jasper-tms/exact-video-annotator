@@ -13,6 +13,8 @@
 // the per-frame highlight is updated cheaply (toggling a class) as playback
 // moves, never a full rebuild.
 
+const OUT_OF_VIEW_REBUILD_DELAY_MILLISECONDS = 200;
+
 const COLUMNS_BY_LAYER_TYPE = {
   coordinates: [
     { key: 'kind', label: 'Kind', sortable: true },
@@ -193,10 +195,31 @@ export function initializeAnnotationsTable(app, containerElement) {
       formatCoordinatesCell(vertices, renderedCoordinatePadWidth);
   }
 
-  app.addEventListener('document-changed', rebuild);
+  // A rebuild of a long list takes a good part of a second, and one change can
+  // ask for several. So while the table is out of view (the panel is down), it
+  // waits for a pause in the changes, such as tracking mode adding an
+  // annotation to frame after frame.
+  let isInView = false;
+  let rebuildTimer = null;
+  function rebuildWhenUseful() {
+    clearTimeout(rebuildTimer);
+    rebuildTimer = null;
+    if (isInView) rebuild();
+    else rebuildTimer = setTimeout(rebuildWhenIdle, OUT_OF_VIEW_REBUILD_DELAY_MILLISECONDS);
+  }
+  function rebuildWhenIdle() {
+    rebuildTimer = null;
+    rebuild();
+  }
+  new IntersectionObserver((entries) => {
+    isInView = entries.at(-1).isIntersecting;
+    if (isInView && rebuildTimer !== null) rebuildWhenUseful();
+  }).observe(containerElement);
+
+  app.addEventListener('document-changed', rebuildWhenUseful);
   app.addEventListener('annotation-dragged', updateDraggedItemCoordinates);
   app.addEventListener('layers-changed', rebuild);
-  app.addEventListener('selection-changed', rebuild);
+  app.addEventListener('selection-changed', rebuildWhenUseful);
   app.addEventListener('frame-changed', updateCurrentFrameHighlight);
 
   rebuild();
