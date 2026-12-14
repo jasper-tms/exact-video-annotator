@@ -1,7 +1,8 @@
 // Undo/redo history. Every mutation of the annotation document flows through
 // execute() as a command object { label, apply(), revert() } whose two
 // functions are exact inverses. Every change dispatches 'history-changed',
-// whose detail.action is 'execute', 'undo', 'redo' or 'clear'.
+// whose detail.action is 'execute', 'undo', 'redo' or 'clear', and whose
+// detail.command is the command concerned (none for 'clear').
 
 const MAXIMUM_HISTORY_LENGTH = 500;
 
@@ -14,7 +15,7 @@ export class UndoHistory extends EventTarget {
     this.#undoStack.push(command);
     if (this.#undoStack.length > MAXIMUM_HISTORY_LENGTH) this.#undoStack.shift();
     this.#redoStack.length = 0;
-    this.dispatchEvent(new CustomEvent('history-changed', { detail: { action: 'execute' } }));
+    this.dispatchEvent(new CustomEvent('history-changed', { detail: { action: 'execute', command } }));
   }
 
   undo() {
@@ -22,7 +23,7 @@ export class UndoHistory extends EventTarget {
     if (!command) return;
     command.revert();
     this.#redoStack.push(command);
-    this.dispatchEvent(new CustomEvent('history-changed', { detail: { action: 'undo' } }));
+    this.dispatchEvent(new CustomEvent('history-changed', { detail: { action: 'undo', command } }));
   }
 
   redo() {
@@ -30,7 +31,7 @@ export class UndoHistory extends EventTarget {
     if (!command) return;
     command.apply();
     this.#undoStack.push(command);
-    this.dispatchEvent(new CustomEvent('history-changed', { detail: { action: 'redo' } }));
+    this.dispatchEvent(new CustomEvent('history-changed', { detail: { action: 'redo', command } }));
   }
 
   get canUndo() { return this.#undoStack.length > 0; }

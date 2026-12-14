@@ -285,9 +285,11 @@ is `js/ui/tracking-bar.js`). The copy and its alignment are one undo step.
   held arrow key is slowed down rather than skipping frames.
 - A copy starts from the last frame visited that has the annotation. Deleting a
   copy therefore brings back the one before it, and that frame gets no other
-  copy while tracking is on. Undoing a copy is different: the frame gets it
-  again when visited again. The two are told apart by the `action` of the undo
-  history's `history-changed` event.
+  copy while tracking is on. Undoing a copy is different: it goes back to the
+  frame the copy was made from and selects the annotation there (redoing goes
+  forward again), and the copy's frame gets it again when visited again. The
+  two are told apart by the `action` of the undo history's `history-changed`
+  event.
 - The image is compared with the last frame on which the user placed or
   corrected the annotation (so errors don't add up), then with the previous
   frame. "Corrected" means that it is not where tracking put it. Between

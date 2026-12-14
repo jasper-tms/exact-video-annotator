@@ -181,12 +181,24 @@ try {
   await startOver();
   await step('ArrowRight', 1);
   await step('ArrowRight', 2);
+  const selectedFrame = () => page.evaluate(() => {
+    const app = window.exactVideoAnnotator;
+    return app.activeLayer.getItem(app.selection?.itemId)?.frame;
+  });
+  await step('Control+z', 1);
+  check((await itemsOn(2)).length === 0 && (await bar()).endsWith('1 frame added') && await selectedFrame() === 1,
+    'undo takes the copy back, and returns to the frame before with its annotation selected');
+  await step('Control+Shift+z', 2);
+  check(await errorOn(2) < 0.1 && await selectedFrame() === 2, 'redo goes forward to the copy again');
   await page.keyboard.press('Control+z');
-  await page.waitForTimeout(250);
-  check((await itemsOn(2)).length === 0 && (await bar()).endsWith('1 frame added'), 'undo takes the copy back, and it stays away');
-  await step('ArrowLeft', 1);
+  await step('Control+z', 0);
+  check((await itemsOn(1)).length === 0 && await selectedFrame() === 0, 'undoing twice quickly goes back two frames');
+  await step('ArrowRight', 1);
   await step('ArrowRight', 2);
-  check(await errorOn(2) < 0.1, 'until the frame is visited again');
+  check(await errorOn(1) < 0.1 && await errorOn(2) < 0.1, 'and frames visited again get their copies again');
+  for (let count = 0; count < 3; count++) await page.keyboard.press('Shift+ArrowRight');
+  await step('Control+z', 2);
+  check((await itemsOn(2)).length === 1, 'undoing a correction stays on its frame');
 
   await startOver();
   await step('ArrowRight', 1);
@@ -219,6 +231,12 @@ try {
   await page.locator('#stage-container').screenshot({ path: path.join(os.tmpdir(), 'tracking-bar-paused.png') });
   await step('ArrowRight', 2);
   check((await itemsOn(2)).length === 0, 'while paused, other frames get nothing');
+  await step('ArrowLeft', 1);
+  await step('Control+z', 0);
+  check((await itemsOn(1)).length === 0 && await isTracking() && !await hasClass('mode-paused'),
+    'undoing the copy it paused on goes back too, and ends the pause');
+  await step('ArrowRight', 1);
+  await step('ArrowRight', 2);
   await page.keyboard.press('t');
   await settle(2);
   check((await itemsOn(2)).length === 1 && (await bar()).startsWith('No clear match on frame 2'),

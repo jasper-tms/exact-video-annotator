@@ -15,7 +15,8 @@
 //    frame, and tracking pauses until it is corrected or accepted.
 //
 // A frame a copy was deleted from doesn't get another for as long as tracking
-// is on. Undoing a copy is different: the frame gets it again when revisited.
+// is on. Undoing a copy is different: it goes back to the frame the copy was
+// made from, and the copy's frame gets it again when revisited.
 //
 // What is tracked comes from the layer (`trackingSubject`, see
 // ARCHITECTURE.md), in one or more parts that frames can have or lack
@@ -72,6 +73,7 @@ export function initializeTracking(app, button) {
        known     part → the frames that have it
        skipped   part → the frames it was deleted from
        added     the frames tracking added it to
+       journeys  undo command → the frames it copied { from, to }
        handledFrame    the last frame dealt with
        paused          { frame, geometry } after a copy found no match
        waitingSteps    frames still to step, pressed while busy
@@ -109,6 +111,7 @@ export function initializeTracking(app, button) {
       known: new Map(subject.parts.map((part) => [part, subject.framesWith(part)])),
       skipped: new Map(subject.parts.map((part) => [part, new Set()])),
       added: new Set(),
+      journeys: new Map(),
       handledFrame: null, paused: null, waitingSteps: 0, ignoreHeldKey: false,
       bar: createTrackingBar(app.viewer.stageCanvas.parentElement, {
         name: subject.name,
@@ -236,23 +239,27 @@ export function initializeTracking(app, button) {
     /* ---- One undo step, however many parts ---- */
 
     let commands = null;
-    const { added } = session;
-    app.undoHistory.execute({
+    const { added, journeys } = session;
+    const command = {
       label: `Track ${subject.name} onto frame ${frame}`,
       apply: () => {
         if (commands) {
-          for (const command of commands) command.apply();
+          for (const placing of commands) placing.apply();
           return;
         }
         // Made one after the other, as each may build on what the last did.
         commands = placements.map(({ sourceFrame, copies }) => {
-          const command = subject.commandAddCopies({ frame, sourceFrame, copies });
-          command.apply();
-          return command;
+          const placing = subject.commandAddCopies({ frame, sourceFrame, copies });
+          placing.apply();
+          return placing;
         });
       },
-      revert: () => { for (const command of [...commands].reverse()) command.revert(); },
-    });
+      revert: () => { for (const placing of [...commands].reverse()) placing.revert(); },
+    };
+    // With several parts from different frames, the one visited last.
+    journeys.set(command, { from: [...partsByVisit.keys()].reduce((latest, visit) => (
+      session.visits.indexOf(visit) > session.visits.indexOf(latest) ? visit : latest)).frame, to: frame });
+    app.undoHistory.execute(command);
     added.add(frame);
     const visit = { frame, image, placed: new Map(), references: new Map() };
     for (const { parts, reference } of placements) {
@@ -456,7 +463,19 @@ export function initializeTracking(app, button) {
     session.visits = live.filter((visit, index) => index >= live.length - MAXIMUM_VISITS || needed.has(visit));
   }
 
-  app.undoHistory.addEventListener('history-changed', ({ detail: { action } }) => {
+  /** After undoing or redoing a copy: go to the frame the annotation is now
+      on, with it selected. */
+  function followHistory(action, command) {
+    const journey = session.journeys.get(command);
+    if (!journey || app.isPlaying || app.isScrubbing) return;
+    const frame = action === 'undo' ? journey.from : action === 'redo' ? journey.to : null;
+    if (frame === null || partsOn(frame).length === 0) return;
+    session.waitingSteps = 0;
+    if (app.currentFrame !== frame) app.seekToFrame(frame);
+    session.subject.select(frame);
+  }
+
+  app.undoHistory.addEventListener('history-changed', ({ detail: { action, command } }) => {
     if (!session) return;
     const { subject, known, skipped, paused } = session;
     for (const part of subject.parts) {
@@ -476,6 +495,7 @@ export function initializeTracking(app, button) {
         return;
       }
     }
+    followHistory(action, command);
     if (paused && pausedGeometry(paused.frame) !== paused.geometry) resume();
     else reflect();
   });
