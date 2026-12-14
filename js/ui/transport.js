@@ -93,6 +93,7 @@ export function initializeTransport(app, containerElement) {
     if (scrubbingPointerId === null || event.pointerId !== scrubbingPointerId) return;
     scrubbingPointerId = null;
     app.setScrubDragActive(false);
+    scrubber.blur();
     if (scrubbingWasPlaying) {
       scrubbingWasPlaying = false;
       app.startPlayback();
@@ -109,9 +110,10 @@ export function initializeTransport(app, containerElement) {
     if ((event.buttons & 1) === 0) endScrub(event);
   }, { capture: true });
   // The range input's own arrow-key handling ignores our frame semantics and
-  // would double-handle the global shortcuts; keep focus off it.
+  // would double-handle the global shortcuts; keep focus off it. While it is
+  // held, that waits until it is let go: Firefox ends a drag on losing focus.
   scrubber.addEventListener('keydown', (event) => event.preventDefault());
-  scrubber.addEventListener('focus', () => scrubber.blur());
+  scrubber.addEventListener('focus', () => { if (scrubbingPointerId === null) scrubber.blur(); });
 
   // Committing happens once, from blur — Enter just moves focus out (which
   // triggers that blur), so a typed value is committed identically whether

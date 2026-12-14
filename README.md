@@ -95,6 +95,12 @@ Dragging a floating window, the sliding panel or the scrubber ends even if the
 page never hears that the mouse button was released.
 
 ```sh
+node test/scrubber-test.mjs
+```
+
+Dragging the scrubber moves through the video in Chromium, Firefox and WebKit.
+
+```sh
 node test/align-test.mjs
 ```
 
