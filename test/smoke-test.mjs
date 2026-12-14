@@ -176,6 +176,58 @@ try {
   activeToolId = await page.evaluate(() => window.exactVideoAnnotator.activeTool?.id ?? null);
   check(activeToolId === 'point', "pressing the active tool's hotkey again leaves it active");
 
+  // The Help window: lists every hotkey shown on a button, and keeps key
+  // presses to itself.
+  await page.keyboard.press('?');
+  const helpFacts = await page.evaluate(() => {
+    const keys = new Set([...document.querySelectorAll('.help-dialog kbd')].map((cap) => cap.textContent));
+    return {
+      isOpen: document.querySelector('.help-dialog').open,
+      missing: [...document.querySelectorAll('[data-hotkey]')].map((button) => button.dataset.hotkey)
+        .filter((hotkey) => !keys.has(hotkey.toUpperCase())),
+      pluginLink: document.querySelector('.help-plugins a').href,
+      groups: [...document.querySelectorAll('.help-dialog h4')].map((heading) => heading.textContent),
+    };
+  });
+  check(helpFacts.isOpen, "pressing '?' opens the Help window");
+  check(helpFacts.missing.length === 0, `it lists every hotkey shown on a button${
+    helpFacts.missing.length ? ` (missing: ${helpFacts.missing.join()})` : ''}`);
+  check(helpFacts.pluginLink.endsWith('/wiki/Building-plugins'), 'and links to the plugin guide');
+  check(!helpFacts.groups.some((name) => name.endsWith('plugin')), 'a plugin without a layer is not listed');
+  await page.keyboard.press('1');
+  await page.keyboard.press('Escape');
+  check(await page.evaluate(() => !document.querySelector('.help-dialog').open
+    && window.exactVideoAnnotator.activeTool?.id === 'point'),
+  'Escape closes it, and keys pressed in it do nothing behind it');
+  await page.click('#help-button');
+  await page.click('.help-dialog .settings-dialog-close');
+  check(await page.evaluate(() => !document.querySelector('.help-dialog').open),
+    'the Help button opens it, and Close closes it');
+  const pluginHelp = await page.evaluate(async () => {
+    const application = window.exactVideoAnnotator;
+    const { registerPlugin, findPlugin } = await import('./js/plugins/registry.js');
+    const lineFitter = findPlugin('line-fitter');
+    const dialog = document.querySelector('.help-dialog');
+    const groupsWith = (pluginIds) => {
+      const layers = pluginIds.map((pluginId) => application.addAnnotationLayer('coordinates', { pluginId }));
+      application.openHelp();
+      const groups = [...dialog.querySelectorAll('.help-hotkey-group')].map((group) => group.innerText)
+        .filter((text) => /^.* plugin\n/.test(text));
+      dialog.close();
+      for (const layer of layers) application.undoHistory.undo();
+      return groups;
+    };
+    const selectedLayerId = application.activeLayerId;
+    registerPlugin({ ...lineFitter, id: 'broken', name: 'Broken', hotkeys: [{ description: 'no keys' }] });
+    const result = { used: groupsWith(['line-fitter', 'line-fitter', 'broken']), unused: groupsWith([]) };
+    application.setActiveLayer(selectedLayerId);
+    application.setActiveTool('point');
+    return result;
+  });
+  check(pluginHelp.used.length === 1 && pluginHelp.used[0].startsWith('Line fitter plugin')
+    && pluginHelp.unused.length === 0,
+  'a plugin\'s hotkeys are listed once while it has layers, and a faulty list is left out');
+
   // ---- Place a point with the point tool (a double-click starts it; a
   // single click only selects or pans) ----
   const stageBox = await page.locator('#stage-canvas').boundingBox();

@@ -36,6 +36,7 @@ import { initializeLayerDetail } from './ui/layer-detail.js';
 import { initializeAnnotationsTable } from './ui/annotations-table.js';
 import { initializeClassManager } from './ui/class-manager.js';
 import { initializeToasts } from './ui/toasts.js';
+import { initializeHelpModal } from './ui/help-modal.js';
 import { initializeSettingsModal } from './ui/settings-modal.js';
 import { initializeAccountControl } from './ui/account-control.js';
 import { initializeSync } from './sync/sync-engine.js';
@@ -1413,6 +1414,7 @@ initializeLayerDetail(app, document.getElementById('layer-detail-container'));
 initializeClassManager(app, document.getElementById('class-manager-container'));
 initializeAnnotationsTable(app, document.getElementById('annotations-table-container'));
 initializeSettingsModal(app, document.getElementById('settings-button'));
+initializeHelpModal(app, document.getElementById('help-button'));
 initializeAccountControl(app, document.getElementById('account-control'),
   document.getElementById('login-button'));
 initializeEventHotkeys(app);
@@ -2855,6 +2857,8 @@ window.addEventListener('keydown', (event) => {
     if (!event.repeat) tracking.toggle({ all: event.shiftKey });
     return;
   }
+
+  if (event.key === '?') { event.preventDefault(); app.openHelp(); return; }
 
   // s selects the vertex nearest the cursor when one is clearly nearest, and
   // otherwise deselects. It comes after the key handlers so an event type or

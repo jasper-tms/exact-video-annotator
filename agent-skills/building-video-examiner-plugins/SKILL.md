@@ -220,10 +220,25 @@ host.alignment;          // { capture, offer }: aligning pasted annotations (see
   layerType,          // 'coordinates' (points, lines, polylines) or 'frames' (frame events)
   preferredToolId,    // the tool selected when a layer of yours is added: 'point',
                       // 'line', 'polyline' or 'pan'
+  hotkeys,            // optional; the keys your plugin handles, for the Help window (see below)
   createViewLayer(documentLayer, app),   // returns your layer (see below)
   buildSettings(app, layer),             // optional; returns an element shown in
                                          // the layer's settings panel
 }
+```
+
+`hotkeys` only tells users about keys; you still handle them yourself, with
+`app.addKeyHandler`. The Help window shows them under your plugin's name while
+the document has a layer of yours. List each way to press a hotkey as the keys
+held together, writing `CommandOrControl` for Command on a Mac and Control
+elsewhere:
+
+```js
+hotkeys: [
+  { keys: [['O']], description: 'Change the chosen keypoint\'s visibility' },
+  { keys: [['Shift', 'CommandOrControl', 'C']], description: 'Copy every court on the frame' },
+  { keys: [['<'], ['>']], description: 'Choose the previous or next keypoint' },
+]
 ```
 
 `createViewLayer` is called whenever a layer of yours is created or rebuilt

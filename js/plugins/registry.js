@@ -12,6 +12,7 @@
 //     id, name, description,
 //     layerType: 'coordinates' | 'segmentation' | 'frames',  // storage and tool targeting
 //     preferredToolId,                             // selected when a layer is added
+//     hotkeys: [{ keys, description }],            // optional, for the Help window
 //     createViewLayer(documentLayer, app) → Layer, // gets `plugin: {id, options}`
 //     buildSettings(app, layer) → HTMLElement,     // shown in the layer panel
 //   }

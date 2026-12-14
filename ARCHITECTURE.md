@@ -639,6 +639,10 @@ app events; they never poll.
   newly drawn items on that layer get — UI state, not saved) or a frames
   layer's `eventTypes` (name, color, kind, hotkeys, warning when a key is
   bound twice); hidden for other layers.
+- `js/ui/help-modal.js` — the Help window (toolbar button or `?`): every hotkey
+  by purpose, in `HOTKEY_GROUPS`, then the `hotkeys` listed by each plugin
+  that a layer belongs to, and a link to the plugin guide. Keep it in step
+  with the keyboard map below; keys pressed in it stay in it.
 - `js/ui/toasts.js` — transient notifications; `initializeToasts` wires
   `app.showToast`.
 - `js/ui/pill-slider.js` — `createPillSlider`, the shared control for
@@ -659,7 +663,7 @@ app events; they never poll.
 (For people writing their own plugin, the guide is the
 `building-video-examiner-plugins` skill in `agent-skills/`, published as the
 wiki's "Building plugins" page by `publish-plugin-guide-to-wiki.sh`, which the
-Settings "Instructions" link opens. This section is the internal reference.)
+links in Settings and the Help window open. This section is the internal reference.)
 
 A plugin is an annotation layer type with extra annotation logic baked in. It
 is added from the tab bar's ＋ menu under **Plugins ›**, appears as its own
@@ -681,6 +685,8 @@ plugins as they arrive through `registerPlugin`, announced by a
   id, name, description,
   layerType: 'coordinates' | 'segmentation' | 'frames',   // storage, and what tools target
   preferredToolId,                             // selected when a layer is added
+  hotkeys: [{ keys: [['Shift', 'T']], description }],   // optional: listed in the Help window while
+                                               // a layer of the plugin's exists
   createViewLayer(documentLayer, app) → Layer,  // documentLayer.plugin = {id, url?, options}
   buildSettings(app, layer) → HTMLElement,      // shown in the layer detail panel
 }
@@ -916,6 +922,7 @@ drive it with synthetic edges and stripes.
 | `Cmd/Ctrl+C`, `Cmd/Ctrl+V` | copy the selected point, line or polyline, and paste it onto the current frame (unless the active plugin layer has its own copy and paste) |
 | `Ctrl+A` | after a paste, while the align box is up: align in the first way it offers |
 | `t` | turn tracking mode on (for the selected annotation) and off, or accept the annotation as it is while tracking is paused; `Shift`+`t` tracks everything the layer can track at once (every court, in the court plugin). An event type or plugin bound to `t` takes precedence |
+| `?` | open the Help window, which lists these keys for users (`js/ui/help-modal.js`). An event type or plugin bound to `?` takes precedence |
 | event-type hotkeys | user-defined, case-sensitive |
 
 Tool number keys are assigned by position, not written statically per tool —

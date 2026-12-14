@@ -12,6 +12,9 @@ export const lineFitterPlugin = {
   layerType: 'coordinates',
   // Drawing a line is what this layer is for, so selecting it selects that tool.
   preferredToolId: 'line',
+  hotkeys: [
+    { keys: [['R']], description: 'Fit the selected line to the image again' },
+  ],
 
   createViewLayer(documentLayer, app) {
     return new LineFitterLayer(documentLayer, this, app);

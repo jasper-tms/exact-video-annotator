@@ -18,6 +18,7 @@ import {
 } from '../plugins/private-github-loader.js';
 import { rememberedPluginName } from '../plugins/plugin-loader.js';
 import { pluginRegistryEvents } from '../plugins/registry.js';
+import { PLUGIN_GUIDE_URL } from './help-modal.js';
 import { createPillSlider } from './pill-slider.js';
 
 export function initializeSettingsModal(app, triggerButtonElement) {
@@ -141,15 +142,13 @@ export function initializeSettingsModal(app, triggerButtonElement) {
   pluginsSection.className = 'settings-section';
   pluginsSection.id = 'settings-plugins-section';
 
-  // The heading links to the wiki's guide to building, publishing and adding
-  // plugins (the same text as the building-video-examiner-plugins skill).
+  // The heading links to the wiki's guide to plugins.
   const pluginsHeading = document.createElement('h3');
   pluginsHeading.className = 'settings-section-heading';
   const pluginsInstructions = document.createElement('span');
   pluginsInstructions.className = 'settings-section-heading-aside';
   const pluginsInstructionsLink = document.createElement('a');
-  pluginsInstructionsLink.href =
-    'https://github.com/jasper-tms/exact-video-annotator/wiki/Building-plugins';
+  pluginsInstructionsLink.href = PLUGIN_GUIDE_URL;
   pluginsInstructionsLink.target = '_blank';
   pluginsInstructionsLink.rel = 'noopener';
   pluginsInstructionsLink.textContent = 'Instructions';

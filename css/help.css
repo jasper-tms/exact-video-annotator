@@ -1,0 +1,70 @@
+/* The Help window (js/ui/help-modal.js), on top of .settings-dialog. */
+
+.help-dialog {
+  width: min(860px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+/* As many columns as fit; a group is never split between two. */
+.help-hotkey-groups {
+  columns: 340px;
+  margin-top: 10px;
+  column-gap: 32px;
+}
+
+.help-hotkey-group {
+  break-inside: avoid;
+  padding-bottom: 16px;
+}
+
+.help-hotkey-group h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.help-hotkey-group dl {
+  display: grid;
+  grid-template-columns: 148px 1fr;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.help-hotkey-group dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 4px 8px;
+}
+
+.help-hotkey-group dd { margin: 0; }
+
+.help-key-combination {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.help-dialog kbd {
+  min-width: 20px;
+  padding: 1px 5px;
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.help-plugins {
+  margin: 0;
+  font-size: 13px;
+}
+
+.help-plugins a { color: var(--accent); }
