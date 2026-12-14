@@ -222,6 +222,9 @@ layer.commandDeleteItem(itemId);
 // How just-pasted items can be aligned with the image (see "Copy, paste and
 // align" below); a plugin layer may override it:
 layer.alignmentChoices(items);
+
+// What tracking mode would follow from frame to frame (see "Tracking mode"):
+layer.trackingSubject({ selection, all });
 ```
 
 ### Copy, paste and align
@@ -245,7 +248,9 @@ default:
 
 ```js
 [{
+  id: 'point',                   // how tracking mode knows the choice again
   label: 'Align each point',
+  shortLabel: 'Each point',      // for tracking mode's switch
   groupsName: 'points',          // what messages call the groups
   groups: [{                     // each group moves as one
     points: [{ itemId, vertexIndex }],   // what moves
@@ -267,6 +272,50 @@ changed a lot all count the same, so a player stepping in front doesn't pull
 the match. A poor match, or one hardly better than another, is refused and the
 group stays put. A layer without fractional coordinates moves by the nearest
 whole pixels. Like the line fitter's math, it has no DOM and no app.
+
+### Tracking mode
+
+While tracking mode is on (`t`, or the tool rail's button under ∞), every frame
+the user stops on that lacks the tracked annotation gets a copy of it, moved
+along with the image (`js/alignment/track.js`; the bar at the top of the canvas
+is `js/ui/tracking-bar.js`). The copy and its alignment are one undo step.
+
+- A frame is dealt with once, when its picture is on screen: not while playing
+  or while the scrubber is held. `app.stepFrame` asks `deferStep` first, so a
+  held arrow key is slowed down rather than skipping frames.
+- A copy starts from the last frame visited that has the annotation. Deleting a
+  copy therefore brings back the one before it, and that frame gets no other
+  copy while tracking is on. Undoing a copy is different: the frame gets it
+  again when visited again. The two are told apart by the `action` of the undo
+  history's `history-changed` event.
+- The image is compared with the last frame on which the user placed or
+  corrected the annotation (so errors don't add up), then with the previous
+  frame. "Corrected" means that it is not where tracking put it. Between
+  neighboring frames, the search starts where the motion so far would take it.
+- When several pieces are aligned separately, those without a match, or that
+  moved unlike the others, go along with the others.
+- Without a match, the copy stays where the annotation was and tracking pauses
+  until the user corrects it, or accepts it (`t`).
+
+What is tracked comes from `layer.trackingSubject({ selection, all })` (`all`
+when Shift is held), which returns null, `{ problem: 'A sentence.' }`, or:
+
+```js
+{
+  name,                       // for the bar: 'line “net”', 'court #2'
+  parts: ['item'],            // what a frame can have or lack separately
+  framesWith(part),           // → Set of the frames that have it
+  itemsOn(part, frame),       // → the items to copy, [] when the frame lacks it
+  identityOf(item),           // → text naming the same item on every frame
+  isLocked(frame),            // → whether the frame must be left as it is
+  commandAddCopies({ frame, sourceFrame, copies }),   // → { apply, revert };
+                              //   copies: [{ item, vertices }]
+  select(frame),              // select the copy, ready for correcting
+}
+```
+
+The ways to align come from `alignmentChoices`. The base layer tracks the
+selected item, and gives it and its copies a common `trackId`.
 
 ### Polylines: open vs. closed
 
@@ -360,7 +409,10 @@ Document shape (also the export JSON, `format: "exact-video-annotator"`,
       classes: [ { id, name, color } ],          // this layer's labels; items'
                                                  // classId refers to these
       items: [ { id, frame, kind: 'point' | 'line' | 'polyline',
-                 vertices: [[x, y], ...], classId, name, metadata } ] },
+                 vertices: [[x, y], ...], classId, name, metadata,
+                 trackId } ] },
+      // trackId: only on items that tracking mode copied between frames, the
+      //   same on all of them; not shown to the user, and not copied by a paste
       // frame: integer (anchored to that frame) or null (frame-agnostic —
       //        applies across every frame; drawn full-strength on all frames)
       // a point item's vertices array always has exactly one [x, y] pair
@@ -578,7 +630,8 @@ app events; they never poll.
   its type (kind, class, coordinates, frame for a coordinates layer; event
   type and frames for a frames layer); hidden for layers that hold no
   annotations; sortable; click a row to select + jump to its frame; per-row
-  delete.
+  delete. Scrolled out of view, it waits for a pause in the changes before
+  rebuilding its rows.
 - `js/ui/class-manager.js` — edit the selected layer's label registry: a
   coordinates layer's `classes` (and pick `layer.activeClassId`, the class
   newly drawn items on that layer get — UI state, not saved) or a frames
@@ -739,6 +792,8 @@ are, and can override `alignmentChoices(items)`. One with its own copy and paste
 `capture(layer, positions, frame)` when copying, whose result goes into
 `offer({ layer, capture, items, choices })` after pasting (see "Copy, paste and
 align"). `capture.problem` says why aligning won't be possible, or is null.
+For tracking mode, a plugin whose annotations are more than single items
+overrides `trackingSubject` (see "Tracking mode").
 
 ### Floating windows
 
@@ -854,10 +909,11 @@ drive it with synthetic edges and stripes.
 | `r` | re-fit the selected annotation (plugin layers that fit; see "Plugins") |
 | `s` | select the vertex (point, or line/polyline corner) nearest the cursor on the active coordinates layer, as if clicked — only when it is within 60 screen pixels and less than half as far as the next-nearest vertex, else deselect. The current frame's vertices are searched first; other frames' are searched only when none of the current frame's is within 60 pixels. Vertices at zero opacity or outside the visible canvas are ignored. An event type or plugin bound to `s` takes precedence |
 | `Delete`/`Backspace` | delete selected item (or selected vertex) — works in any tool |
-| `Escape` | commit an in-progress line/polyline as an open shape (or cancel outright if too few vertices), else clear the selection |
+| `Escape` | commit an in-progress line/polyline as an open shape (or cancel outright if too few vertices), else stop tracking mode, else clear the selection |
 | `Cmd/Ctrl+Z`, `Shift+Cmd/Ctrl+Z` | undo, redo |
 | `Cmd/Ctrl+C`, `Cmd/Ctrl+V` | copy the selected point, line or polyline, and paste it onto the current frame (unless the active plugin layer has its own copy and paste) |
 | `Ctrl+A` | after a paste, while the align box is up: align in the first way it offers |
+| `t` | turn tracking mode on (for the selected annotation) and off, or accept the annotation as it is while tracking is paused; `Shift`+`t` tracks everything the layer can track at once (every court, in the court plugin). An event type or plugin bound to `t` takes precedence |
 | event-type hotkeys | user-defined, case-sensitive |
 
 Tool number keys are assigned by position, not written statically per tool —

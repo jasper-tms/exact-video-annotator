@@ -39,8 +39,8 @@ export const TARGET_READ_MARGIN_PIXELS = SOURCE_READ_MARGIN_PIXELS + SEARCH_RADI
 
 const MINIMUM_REGION_PIXELS = 60;
 // More pixels than these add time, not accuracy; larger regions are sampled.
-const MAXIMUM_SEARCH_SAMPLES = 40000;
-const MAXIMUM_REFINEMENT_SAMPLES = 200000;
+const MAXIMUM_SEARCH_SAMPLES = 10000;
+const MAXIMUM_REFINEMENT_SAMPLES = 60000;
 // The difference (in luminance, 0 to 255) beyond which pixels count as simply
 // different, at least; more where the image has strong contrast.
 const MINIMUM_TRUNCATION = 4;
@@ -53,6 +53,10 @@ const MINIMUM_OVERLAP = 0.7;
 // be, and how much better than any shift over RIVAL_DISTANCE_PIXELS from it.
 const MINIMUM_MATCH = 0.5;
 const MINIMUM_DISTINCTNESS = 0.03;
+/** MINIMUM_DISTINCTNESS for neighboring frames, where a match near the
+    expected position is likely the right one: a table seen from the side looks
+    much the same a few pixels along its edges, for instance. */
+export const NEIGHBORING_FRAME_DISTINCTNESS = 0.01;
 const RIVAL_DISTANCE_PIXELS = 2.5;
 
 const MAXIMUM_REFINEMENT_STEPS = 30;
@@ -77,15 +81,20 @@ function gaussianKernel(sigma) {
 /** Blur a width × height image, repeating its border pixels beyond it. */
 function blur(image, width, height, sigma) {
   const kernel = gaussianKernel(sigma);
-  const radius = (kernel.length - 1) / 2;
+  const taps = kernel.length;
+  const radius = (taps - 1) / 2;
   const acrossRows = new Float32Array(image.length);
+  const padded = new Float32Array(width + 2 * radius);
   for (let row = 0; row < height; row++) {
     const start = row * width;
+    padded.fill(image[start], 0, radius);
+    padded.set(image.subarray(start, start + width), radius);
+    padded.fill(image[start + width - 1], radius + width);
     for (let column = 0; column < width; column++) {
-      let sum = 0;
-      for (let offset = -radius; offset <= radius; offset++) {
-        const from = Math.min(width - 1, Math.max(0, column + offset));
-        sum += image[start + from] * kernel[offset + radius];
+      // The kernel is symmetric, so its weights are each used twice.
+      let sum = padded[column + radius] * kernel[radius];
+      for (let left = column, right = column + taps - 1, tap = 0; left < right; left++, right--, tap++) {
+        sum += (padded[left] + padded[right]) * kernel[tap];
       }
       acrossRows[start + column] = sum;
     }
@@ -94,11 +103,13 @@ function blur(image, width, height, sigma) {
   const blurred = new Float32Array(image.length);
   for (let row = 0; row < height; row++) {
     const start = row * width;
-    for (let offset = -radius; offset <= radius; offset++) {
-      const from = Math.min(height - 1, Math.max(0, row + offset)) * width;
-      const weight = kernel[offset + radius];
+    for (let column = 0; column < width; column++) blurred[start + column] = acrossRows[start + column] * kernel[radius];
+    for (let offset = 1; offset <= radius; offset++) {
+      const above = Math.max(0, row - offset) * width;
+      const below = Math.min(height - 1, row + offset) * width;
+      const weight = kernel[radius + offset];
       for (let column = 0; column < width; column++) {
-        blurred[start + column] += acrossRows[from + column] * weight;
+        blurred[start + column] += (acrossRows[above + column] + acrossRows[below + column]) * weight;
       }
     }
   }
@@ -181,33 +192,49 @@ function standardDeviation(values) {
 }
 
 /**
- * Find how far the image around `paths` moved from the source frame to the
- * target frame.
+ * The image around an annotation, ready to look for on other frames.
  *
  * @param {object} source  detailOfPatch of the frame `paths` were drawn on,
  *   read SOURCE_READ_MARGIN_PIXELS around them.
- * @param {object} target  detailOfPatch of the other frame, read
- *   TARGET_READ_MARGIN_PIXELS around where `startShift` puts them.
  * @param {Array<Array<[number, number]>>} paths  The annotation, in video
- *   pixels on the source frame: lists of positions joined by straight lines.
- * @param {[number, number]} startShift  The shift to search around.
- * @returns {{shift: [number, number]} | {refusal: string}}  The shift that
- *   takes positions on the source frame to the target frame, or why none was
- *   found, worded to follow "because".
+ *   pixels on that frame: lists of positions joined by straight lines.
  */
-export function findShift(source, target, paths, startShift = [0, 0]) {
+export function regionAround(source, paths) {
   const region = regionPixels(source, paths);
-  if (region.values.length < MINIMUM_REGION_PIXELS) return { refusal: 'it is outside the frame' };
-  const truncation = Math.max(MINIMUM_TRUNCATION, standardDeviation(region.values));
+  return {
+    left: source.left,
+    top: source.top,
+    isEmpty: region.values.length < MINIMUM_REGION_PIXELS,
+    truncation: Math.max(MINIMUM_TRUNCATION, standardDeviation(region.values)),
+    search: sampled(region, MAXIMUM_SEARCH_SAMPLES),
+    refinement: sampled(region, MAXIMUM_REFINEMENT_SAMPLES),
+  };
+}
+
+/**
+ * Find how far the image around an annotation moved from its frame to another.
+ *
+ * @param {object} region  What regionAround returned.
+ * @param {object} target  detailOfPatch of the other frame, read
+ *   TARGET_READ_MARGIN_PIXELS around where `startShift` puts the annotation.
+ * @param {[number, number]} startShift  The shift to search around.
+ * @param {number} minimumDistinctness  How much better the match must be than
+ *   any other, from 0 to 1.
+ * @returns {{shift: [number, number]} | {refusal: string}}  The shift that
+ *   takes positions on the annotation's frame to the other one, or why none
+ *   was found, worded to follow "because".
+ */
+export function findShift(region, target, startShift = [0, 0], minimumDistinctness = MINIMUM_DISTINCTNESS) {
+  if (region.isEmpty) return { refusal: 'it is outside the frame' };
+  const { search, refinement, truncation } = region;
 
   /* ---- Every whole-pixel shift ---- */
 
-  const search = sampled(region, MAXIMUM_SEARCH_SAMPLES);
   const centerX = Math.round(startShift[0]);
   const centerY = Math.round(startShift[1]);
-  // From a source patch's columns and rows to the target patch's.
-  const columnOffset = source.left - target.left;
-  const rowOffset = source.top - target.top;
+  // From the region's columns and rows to the target patch's.
+  const columnOffset = region.left - target.left;
+  const rowOffset = region.top - target.top;
   const radius = SEARCH_RADIUS_PIXELS;
   const side = 2 * radius + 1;
   const costs = new Float64Array(side * side).fill(Infinity);
@@ -243,7 +270,7 @@ export function findShift(source, target, paths, startShift = [0, 0]) {
   if (Math.max(Math.abs(best.stepX), Math.abs(best.stepY)) >= radius) {
     return { refusal: `the image around it seems to have moved ${radius} pixels or more` };
   }
-  if (rivalCost - best.cost < MINIMUM_DISTINCTNESS) {
+  if (rivalCost - best.cost < minimumDistinctness) {
     return { refusal: 'the image around it is too plain to tell where it went' };
   }
 
@@ -251,7 +278,6 @@ export function findShift(source, target, paths, startShift = [0, 0]) {
 
   // Gauss-Newton steps down the weighted squared difference, where a pixel's
   // weight falls to zero as its difference reaches the truncation.
-  const refinement = sampled(region, MAXIMUM_REFINEMENT_SAMPLES);
   const { detail, width, height } = target;
   const startX = centerX + best.stepX;
   const startY = centerY + best.stepY;

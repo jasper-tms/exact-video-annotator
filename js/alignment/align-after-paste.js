@@ -18,7 +18,7 @@ import {
   videoPixelFromLayerPoint,
 } from '../plugins/frame-pixels.js';
 import {
-  detailOfPatch, findShift, SOURCE_READ_MARGIN_PIXELS, TARGET_READ_MARGIN_PIXELS,
+  detailOfPatch, findShift, regionAround, SOURCE_READ_MARGIN_PIXELS, TARGET_READ_MARGIN_PIXELS,
 } from './find-shift.js';
 
 const OFFER_MILLISECONDS = 5000;
@@ -35,7 +35,7 @@ let currentOffer = null;
 
 /** Whether the frontmost video's picture on screen is the current frame, not
     one that a seek has yet to replace or that playback is about to. */
-function isFrameOnScreen(app, videoLayer) {
+export function isFrameOnScreen(app, videoLayer) {
   const { engine } = videoLayer;
   if (app.isPlaying || app.isSeekPending) return false;
   return typeof engine.presentedFrame !== 'number' || engine.presentedFrame === engine.currentFrame;
@@ -107,11 +107,27 @@ export function captureForAlignment(app, layer, positions, frame) {
   return capture;
 }
 
-function videoPositions(app, layer, positions) {
+/** Positions on a layer as video pixels. */
+export function videoPositions(app, layer, positions) {
   return positions.map(([x, y]) => {
     const point = videoPixelFromLayerPoint(app, layer, { x, y });
     return [point.x, point.y];
   });
+}
+
+/**
+ * A movement in video pixels as one in a layer's units. Layers on the
+ * whole-pixel grid move by whole pixels: rounded here, since the layer itself
+ * would round each position down.
+ */
+export function layerMovement(app, layer, [videoX, videoY]) {
+  const origin = layerPointFromVideoPixel(app, layer, { x: 0, y: 0 });
+  const moved = layerPointFromVideoPixel(app, layer, { x: videoX, y: videoY });
+  const precision = layer.allowFractionalCoordinates ? 100 : 1;
+  return {
+    x: Math.round((moved.x - origin.x) * precision) / precision,
+    y: Math.round((moved.y - origin.y) * precision) / precision,
+  };
 }
 
 /* ---------- Aligning ---------- */
@@ -160,20 +176,11 @@ async function align(app, offer, choice) {
         result = { refusal: 'it is outside the frame' };
       } else {
         const target = readFrameLuminancePatch(app, bounds, TARGET_READ_MARGIN_PIXELS);
-        result = findShift(detailOfPatch(source), detailOfPatch(target), paths, displacement);
+        result = findShift(regionAround(detailOfPatch(source), paths), detailOfPatch(target), displacement);
       }
       if (result.refusal) { refusals.push(result.refusal); continue; }
-      // From video pixels to the layer's units.
-      const origin = layerPointFromVideoPixel(app, layer, { x: 0, y: 0 });
-      const moved = layerPointFromVideoPixel(app, layer,
-        { x: result.shift[0] - displacement[0], y: result.shift[1] - displacement[1] });
-      // Layers on the whole-pixel grid move by whole pixels. Rounded here,
-      // since the layer itself would round each position down.
-      const precision = layer.allowFractionalCoordinates ? 100 : 1;
-      const delta = {
-        x: Math.round((moved.x - origin.x) * precision) / precision,
-        y: Math.round((moved.y - origin.y) * precision) / precision,
-      };
+      const delta = layerMovement(app, layer,
+        [result.shift[0] - displacement[0], result.shift[1] - displacement[1]]);
       moves.push({ points, delta });
     }
   } catch (error) {

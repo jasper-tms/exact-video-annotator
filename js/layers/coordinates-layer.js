@@ -15,6 +15,7 @@
 // ordinary trailing segment in that list; nothing below needs to special-case
 // wrapping the last vertex back to the first.
 
+import { newId } from '../document.js';
 import { Layer } from './layer.js';
 
 // All sizes below are on-screen (stage CSS) pixels, constant regardless of
@@ -379,10 +380,12 @@ export class CoordinatesLayer extends Layer {
   /**
    * The ways to align just-pasted items with the image, one button each in the
    * box that appears above them (see js/alignment/align-after-paste.js), the
-   * first being the default. A choice is { label, groups, groupsName }: each
-   * group moves as one, by the shift of the image around its `region` (lists
-   * of positions joined by straight lines), and `groupsName` is what messages
-   * call them. A plugin layer may override this.
+   * first being the default. Tracking mode offers the same ones. A choice is
+   * { id, label, shortLabel, groups, groupsName }: each group moves as one, by
+   * the shift of the image around its `region` (lists of positions joined by
+   * straight lines), `groupsName` is what messages call them, and tracking
+   * mode's switch shows `shortLabel` and knows a choice by its `id` from frame
+   * to frame. A plugin layer may override this.
    */
   alignmentChoices(items) {
     // A closed polyline's last vertex is its first again and moves with it.
@@ -394,17 +397,77 @@ export class CoordinatesLayer extends Layer {
     const indexesOf = (item) => Array.from({ length: movableCount(item) }, (_, index) => index);
     const whole = items.map((item) => groupOf(item, indexesOf(item), item.vertices));
     if (items.every((item) => item.kind === 'point')) {
-      return [{ label: 'Align', groups: whole, groupsName: 'points' }];
+      return [{ id: 'shape', label: 'Align', groups: whole, groupsName: 'points' }];
     }
     return [
-      { label: 'Align whole shape', groups: whole, groupsName: 'shapes' },
+      { id: 'shape', label: 'Align whole shape', shortLabel: 'Whole shape', groups: whole,
+        groupsName: 'shapes' },
       {
+        id: 'point',
         label: 'Align each point',
+        shortLabel: 'Each point',
         groups: items.flatMap((item) => indexesOf(item).map(
           (vertexIndex) => groupOf(item, [vertexIndex], [item.vertices[vertexIndex]]))),
         groupsName: 'points',
       },
     ];
+  }
+
+  /**
+   * What tracking mode (js/alignment/track.js) would follow from frame to
+   * frame: the selected item. Returns null when there is nothing to track, or
+   * { problem } with a sentence saying why it can't be, or a subject (see
+   * ARCHITECTURE.md, "Tracking mode"). Copies share their original's
+   * `trackId`, which is how a frame is known to have the annotation already,
+   * also after the file is opened again. A plugin layer may override this;
+   * `all` says whether Shift was held, for layers that can track several
+   * annotations at once.
+   */
+  trackingSubject({ selection }) {
+    const original = selection?.layerId === this.id ? this.getItem(selection.itemId) : null;
+    if (!original) return null;
+    if (original.frame === null) {
+      return { problem: `That ${original.kind} is on every frame already, so there is nothing to track.` };
+    }
+    const trackId = original.trackId ?? newId();
+    const belongs = (item) => item.id === original.id || item.trackId === trackId;
+    const title = original.name || this.findClass(original.classId)?.name;
+    return {
+      name: title ? `${original.kind} “${title}”` : original.kind,
+      parts: ['item'],
+      framesWith: () => new Set(this.items.filter(belongs).map((item) => item.frame)),
+      itemsOn: (part, frame) => {
+        const item = this.items.find((candidate) => candidate.frame === frame && belongs(candidate));
+        return item ? [item] : [];
+      },
+      identityOf: () => 'item',
+      isLocked: () => false,
+      commandAddCopies: ({ frame, copies }) => {
+        const added = copies.map(({ item, vertices }) => ({
+          id: newId(), frame, kind: item.kind, vertices, classId: item.classId, name: item.name,
+          metadata: { ...item.metadata }, trackId,
+        }));
+        // The original gets its identifier with the first copy.
+        const untagged = copies.map(({ item }) => item).filter((item) => item.trackId !== trackId);
+        return {
+          apply: () => {
+            this.items.push(...added);
+            for (const item of untagged) item.trackId = trackId;
+          },
+          revert: () => {
+            for (const item of added) {
+              const index = this.items.indexOf(item);
+              if (index !== -1) this.items.splice(index, 1);
+            }
+            for (const item of untagged) delete item.trackId;
+          },
+        };
+      },
+      select: (frame) => {
+        const item = this.items.find((candidate) => candidate.frame === frame && belongs(candidate));
+        if (item) this.app.setSelection({ layerId: this.id, itemId: item.id, vertexIndex: null });
+      },
+    };
   }
 
   commandInsertVertex(itemId, segmentIndex, localPoint) {

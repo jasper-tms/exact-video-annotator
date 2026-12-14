@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="css/tables.css">
   <link rel="stylesheet" href="css/floating-windows.css">
   <link rel="stylesheet" href="css/align-box.css">
+  <link rel="stylesheet" href="css/tracking-bar.css">
   <!-- mp4box.js must be loaded before the engine (provides MP4Box and DataStream). -->
   <script src="https://unpkg.com/mp4box@0.5.2/dist/mp4box.all.min.js"></script>
   <!-- The engine, from a pinned release tag, never a branch (see the engine
@@ -172,6 +173,18 @@
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 12 C 9.5 8.2 3.5 8.2 3.5 12 C 3.5 15.8 9.5 15.8 12 12
                    C 14.5 8.2 20.5 8.2 20.5 12 C 20.5 15.8 14.5 15.8 12 12 Z"></path>
+        </svg>
+      </button>
+      <!-- Tracking mode: while on, the annotation selected when it was pressed
+           is copied onto each frame visited and aligned with the image there
+           (js/alignment/track.js, which also keeps this button's state). -->
+      <button id="tracking-toggle" class="rail-button rail-button-unavailable" data-hotkey="t"
+              title="Track an annotation onto the frames you visit (t): select one first">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="6"></circle>
+          <path d="M12 2.5 V7 M12 17 V21.5 M2.5 12 H7 M17 12 H21.5"></path>
+          <circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>
         </svg>
       </button>
       <span class="rail-divider"></span>

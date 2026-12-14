@@ -91,6 +91,7 @@ export function initializeTransport(app, containerElement) {
       updateControls();
     }
   });
+  scrubber.addEventListener('pointercancel', () => app.setScrubDragActive(false));
   // The range input's own arrow-key handling ignores our frame semantics and
   // would double-handle the global shortcuts; keep focus off it.
   scrubber.addEventListener('keydown', (event) => event.preventDefault());

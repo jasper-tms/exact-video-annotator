@@ -311,6 +311,7 @@ refitItem(app, itemId)                           // the `r` key on a selected it
                                                  // you changed its geometry
 alignmentChoices(items)                          // the buttons offered after a paste (see "Copy,
                                                  // paste and align")
+trackingSubject({ selection, all })              // what tracking mode follows (see "Tracking mode")
 ```
 
 `worldPoint` is in the canvas's shared coordinates; convert it to your layer's
@@ -360,7 +361,9 @@ ways to align, define `alignmentChoices(items)` on it, which returns one entry
 per button (Ctrl+A presses the first):
 
 ```js
-[{ label: 'Align each point',
+[{ id: 'point',                           // tells the ways apart
+   label: 'Align each point',
+   shortLabel: 'Each point',              // for tracking mode's switch
    groupsName: 'points',                  // what messages call the groups
    groups: [{                             // each group moves as one
      points: [{ itemId, vertexIndex }],   // the vertices to move
@@ -379,6 +382,28 @@ host.alignment.offer({ layer, capture, items, choices });         // after pasti
 ```
 
 Older versions of the app have no `host.alignment`, so check for it.
+
+### Tracking mode
+
+With the T key, the user has the selected annotation copied onto each frame
+they visit and aligned with the image there. Your layer gets this for single
+items without doing anything. If your annotations are made of several items, or
+some frames must not be changed, define `trackingSubject({ selection, all })`
+(`all` is true for Shift+T), returning null when there is nothing to track, or:
+
+```js
+{ name: 'court #2',              // shown while tracking
+  parts: ['2'],                  // each is added to the frames that lack it
+  framesWith: (part) => …,       // a Set of the frames that have it
+  itemsOn: (part, frame) => …,   // its items there, [] if the frame lacks it
+  identityOf: (item) => …,       // text naming the same item on every frame
+  isLocked: (frame) => …,        // true to leave the frame as it is
+  commandAddCopies: ({ frame, sourceFrame, copies }) => ({ apply, revert }),
+                                 // copies: [{ item, vertices }], already aligned
+  select: (frame) => … }         // select the copy, ready for correcting
+```
+
+It is aligned in the ways `alignmentChoices(items)` returns, given those items.
 
 ### Floating windows
 

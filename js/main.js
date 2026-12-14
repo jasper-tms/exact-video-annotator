@@ -44,6 +44,7 @@ import { promptForSecondMediaChoice } from './ui/second-media-prompt.js';
 import { drawPixelGrid } from './pixel-grid.js';
 import { copySelectedAnnotation, pasteCopiedAnnotation } from './annotation-clipboard.js';
 import { alignWithShortcut } from './alignment/align-after-paste.js';
+import { initializeTracking } from './alignment/track.js';
 
 // examine.video (and its subdomains, e.g. www.examine.video) is the live site,
 // so index.html is written with its name, "Video Examiner", and shows it from
@@ -532,6 +533,9 @@ class Application extends EventTarget {
     }, SEEK_PENDING_DISPLAY_DELAY_MILLISECONDS);
   }
 
+  /** Whether the scrubber is being held. */
+  get isScrubbing() { return this.#scrubDragActive; }
+
   /** Holding the scrubber suspends the seek-pending display: rapid-fire seeks
       mid-drag are expected to lag a little, and flagging every intermediate
       tick would be noise, not signal. Re-evaluated on release, so a drag's
@@ -872,8 +876,11 @@ class Application extends EventTarget {
     if (nextTarget !== this.#syncedTargetFrame) this.#issueSyncedTargets(nextTarget);
   }
 
-  stepFrame(delta) {
+  /** Step by `delta` frames; `isRepeat` for a key held down. Tracking mode
+      finishes with the current frame first. */
+  stepFrame(delta, { isRepeat = false } = {}) {
     if (!this.engine) return;
+    if (tracking.deferStep(delta, { isRepeat })) return;
     if (this.isPlaying) this.pausePlayback();
     this.seekToFrame(this.currentFrame + delta);
   }
@@ -2455,6 +2462,8 @@ function reflectAnnotationMode() {
 app.addEventListener('annotation-mode-changed', reflectAnnotationMode);
 reflectAnnotationMode();
 
+const tracking = initializeTracking(app, document.getElementById('tracking-toggle'));
+
 /* ---------- Sliding panel toggle (bottom of the tool rail) ---------- */
 
 // The panel opens by scrolling the page (see #viewport-section in style.css),
@@ -2786,8 +2795,8 @@ window.addEventListener('keydown', (event) => {
     app.jumpToAnnotatedFrame(event.key === ']' ? 1 : -1);
     return;
   }
-  if (event.key === 'ArrowLeft' || event.key === ',') { event.preventDefault(); app.stepFrame(-1); return; }
-  if (event.key === 'ArrowRight' || event.key === '.') { event.preventDefault(); app.stepFrame(1); return; }
+  if (event.key === 'ArrowLeft' || event.key === ',') { event.preventDefault(); app.stepFrame(-1, { isRepeat: event.repeat }); return; }
+  if (event.key === 'ArrowRight' || event.key === '.') { event.preventDefault(); app.stepFrame(1, { isRepeat: event.repeat }); return; }
   if (event.key === 'f') { app.viewer.fitToContent(); return; }
   if (event.key === 'a' || event.key === 'A') {
     app.setAnnotationMode(app.annotationMode === 'agnostic' ? 'anchored' : 'agnostic');
@@ -2817,6 +2826,12 @@ window.addEventListener('keydown', (event) => {
 
   if (app.activeTool?.onKeyDown?.(app, event)) { event.preventDefault(); return; }
 
+  // Escape stops tracking mode before it clears the selection.
+  if (event.key === 'Escape' && tracking.isActive) {
+    tracking.stop();
+    return;
+  }
+
   // Escape clears the selection when no tool claimed it (a tool claims it to
   // commit an in-progress line/polyline as an open shape, or to cancel outright
   // when there are too few vertices to be one).
@@ -2833,6 +2848,13 @@ window.addEventListener('keydown', (event) => {
   }
 
   if (app.runKeyHandlers(event)) { event.preventDefault(); return; }
+
+  // t turns tracking mode on and off, with Shift for every annotation the
+  // layer can track at once. After the key handlers, like s below.
+  if (event.key === 't' || event.key === 'T') {
+    if (!event.repeat) tracking.toggle({ all: event.shiftKey });
+    return;
+  }
 
   // s selects the vertex nearest the cursor when one is clearly nearest, and
   // otherwise deselects. It comes after the key handlers so an event type or

@@ -235,6 +235,9 @@ function parseItem(layerType, item) {
       classId: item.classId ?? null,
       name: item.name ?? null,
       metadata: parseMetadata(item.metadata),
+      // Only on items that tracking mode copied from frame to frame.
+      ...(item.trackId === undefined || item.trackId === null
+        ? {} : { trackId: asString(item.trackId, 'track id') }),
     };
   }
   if (layerType === 'segmentation') {

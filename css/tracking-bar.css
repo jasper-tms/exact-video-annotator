@@ -1,0 +1,87 @@
+/* The bar at the top of the canvas while tracking mode is on
+   (js/ui/tracking-bar.js). */
+
+.tracking-bar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 20px);
+  padding: 5px 6px 5px 12px;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  z-index: 6;   /* over the floating windows, like the align box */
+  user-select: none;
+}
+
+.tracking-bar-message { overflow: hidden; text-overflow: ellipsis; }
+
+.tracking-bar-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Only once aligning takes long enough to notice. */
+.tracking-bar-busy .tracking-bar-dot { animation: tracking-bar-pulse 0.6s 0.2s ease-in-out infinite alternate; }
+@keyframes tracking-bar-pulse { to { opacity: 0.2; } }
+
+.tracking-bar-paused { border-color: var(--warning); }
+.tracking-bar-paused .tracking-bar-dot { background: var(--warning); }
+.tracking-bar-paused .tracking-bar-message { color: var(--warning); }
+
+.tracking-bar-accept {
+  flex: none;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.tracking-bar-accept[hidden] { display: none; }
+
+.tracking-bar-accept kbd {
+  margin-left: 8px;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+}
+
+.tracking-bar .pill-slider { flex: none; }
+
+.tracking-bar-stop {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  background: none;
+  border: none;
+}
+
+.tracking-bar-stop svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--text-dim);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.tracking-bar-stop:hover svg { stroke: var(--error); }
+
+/* The rail's button while tracking waits for a correction. */
+.rail-button.mode-active.mode-paused {
+  background: var(--warning);
+  border-color: var(--warning);
+  color: #101014;
+}

@@ -104,6 +104,14 @@ against `shifting_texture.mp4`, whose frames are one texture shifted by known
 fractions of a pixel.
 
 ```sh
+node test/track-test.mjs
+```
+
+Tracking mode, on the same video: following the image from frame to frame,
+undoing, deleting and correcting copies, pausing without a match, and quick or
+held arrow keys.
+
+```sh
 node test/growing-index-test.mjs
 ```
 
