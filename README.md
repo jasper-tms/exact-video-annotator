@@ -88,6 +88,13 @@ The message about a video or image that could not be opened fades out once any
 media loads, while unrelated messages stay.
 
 ```sh
+node test/playback-failure-message-test.mjs
+```
+
+A video that fails during playback is reloaded, and the message says it is
+switching to the fallback player only when it was not already on it.
+
+```sh
 node test/lost-release-test.mjs
 ```
 

@@ -1989,7 +1989,7 @@ function wireEngineEvents(videoLayer, engine) {
       app.showToast(`${videoName}: ${detail.message}`, { kind: 'warning' });
       return;
     }
-    if (detail.fatal) recoverFromFatalDecode(videoLayer);
+    if (detail.fatal) recoverFromFatalPlaybackFailure(videoLayer, detail);
     else app.showToast(`${videoName}: ${detail.message}`, { kind: 'warning' });
   });
 }
@@ -2057,14 +2057,28 @@ function attachEngine(engine, { name, sizeBytes, source, hostElement, loadIdenti
   app.dispatchEvent(new CustomEvent('frame-changed'));
 }
 
-/** WebKit can pass load-time checks then kill the decoder mid-stream (see the
+/** An engine can pass load-time checks and still fail mid-stream (see the
     engine README): rebuild that one video on the native tier at the same
-    playhead, keeping the layer itself (id, tab, transform, link settings). */
-async function recoverFromFatalDecode(videoLayer) {
+    playhead, keeping the layer itself (id, tab, transform, link settings).
+    Worth doing even when it was on the native tier already, because a fresh
+    <video> element plays again. */
+async function recoverFromFatalPlaybackFailure(videoLayer, detail) {
   const frameBeforeFailure = videoLayer.engine.currentFrame;
   const videoName = videoLayer.mediaInformation?.name ?? videoLayer.name;
-  app.showToast(`${videoName}: the video decoder failed mid-stream; switching to the fallback player…`,
-    { kind: 'warning' });
+  const wasOnFallbackPlayer = videoLayer.engine.tier !== 'webcodecs';
+  let explanation = 'the video decoder failed mid-stream; switching to the fallback player…';
+  if (wasOnFallbackPlayer) {
+    explanation = detail.inexact
+      ? 'the frame numbers stopped matching the picture, so the video was reloaded.'
+      : 'this browser failed to play the video, so it was reloaded. If this keeps '
+        + 'happening, update the browser or try another one.';
+  }
+  const message = `${videoName}: ${explanation}`;
+  // Going back to the same frame can fail the same way at once: say it once.
+  if (!(videoLayer.playbackFailureToast?.isConnected
+      && videoLayer.playbackFailureToast.textContent === message)) {
+    videoLayer.playbackFailureToast = app.showToast(message, { kind: 'warning' });
+  }
   try {
     videoLayer.engine.destroy();
     const engine = await createBestEngine(videoLayer.mediaSource, {
@@ -2080,7 +2094,11 @@ async function recoverFromFatalDecode(videoLayer) {
     }
     installReplacementEngine(videoLayer, engine, frameBeforeFailure);
   } catch (error) {
-    reportVideoLoadFailure(error, { introduction: `${videoName}: the fallback player also failed.` });
+    reportVideoLoadFailure(error, {
+      introduction: wasOnFallbackPlayer
+        ? `${videoName}: the video could not be reloaded.`
+        : `${videoName}: the fallback player also failed.`,
+    });
   }
 }
 
