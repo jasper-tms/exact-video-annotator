@@ -2208,6 +2208,12 @@ let lastReportedSeekPending = false;
 let lastReportedPaused = true;
 
 function animationTick(now) {
+  // Asked for first, so that nothing thrown below can stop the loop for good.
+  requestAnimationFrame(animationTick);
+  // A video being rebuilt (after a playback failure, or onto a relinked file)
+  // holds a destroyed engine until its replacement is installed, and reading
+  // its frame would throw. Skip the tick until it is back.
+  if (app.videoLayers.some((videoLayer) => !videoLayer.engine.ready)) return;
   const engine = app.engine;
   // While playing, a video not contributing pixels (hidden or fully
   // transparent) is not worth decoding — most importantly the primary when it
@@ -2292,7 +2298,6 @@ function animationTick(now) {
     isSeekPendingDisplay: app.isSeekPendingDisplay,
     primaryVideoLayer: app.primaryVideoLayer,
   });
-  requestAnimationFrame(animationTick);
 }
 requestAnimationFrame(animationTick);
 

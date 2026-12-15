@@ -91,8 +91,9 @@ media loads, while unrelated messages stay.
 node test/playback-failure-message-test.mjs
 ```
 
-A video that fails during playback is reloaded, and the message says it is
-switching to the fallback player only when it was not already on it.
+A video that fails during playback is reloaded and the display keeps up with
+it, and the message says it is switching to the fallback player only when it
+was not already on it.
 
 ```sh
 node test/lost-release-test.mjs

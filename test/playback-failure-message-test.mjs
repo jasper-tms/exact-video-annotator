@@ -25,6 +25,8 @@ function check(condition, description) {
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(String(error)));
   await page.goto(`http://127.0.0.1:${port}/index.html`);
   await page.waitForFunction(() => window.exactVideoAnnotator !== undefined);
   await page.evaluate(() => {
@@ -75,6 +77,13 @@ try {
   const inexact = await failPlayback({ inexact: true });
   check(inexact.messages.length === 1 && inexact.messages[0].includes('frame numbers stopped matching'),
     `mismatched frame numbers get their own message (${inexact.messages})`);
+
+  // The display keeps up with the reloaded video: the readout follows a seek.
+  await page.evaluate(() => window.exactVideoAnnotator.seekToFrame(3));
+  await page.waitForTimeout(500);
+  const readout = await page.evaluate(() => document.querySelector('.transport-frame-input').value);
+  check(readout === '3', `after the reloads, the frame readout follows a seek (${readout})`);
+  check(pageErrors.length === 0, `no page errors (${pageErrors.join(' | ')})`);
 
   await page.evaluate(() => {
     window.createBestEngine = async () => { throw new Error('simulated load failure'); };
