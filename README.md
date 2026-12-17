@@ -126,6 +126,14 @@ undoing, deleting and correcting copies, pausing without a match, and quick or
 held arrow keys.
 
 ```sh
+node test/undo-navigation-test.mjs
+```
+
+Undo and redo going to the frame of what they changed and selecting it (one
+annotation, several, frame events, while playing), and the menu that
+right-clicking another frame's annotation opens.
+
+```sh
 node test/growing-index-test.mjs
 ```
 

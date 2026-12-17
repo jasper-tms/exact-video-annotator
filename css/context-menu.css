@@ -1,0 +1,35 @@
+/* The tiny menu that right-clicking another frame's annotation opens
+   (js/ui/annotation-context-menu.js). */
+
+.annotation-context-menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  min-width: 110px;
+  padding: 3px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  z-index: 1000;
+  user-select: none;
+}
+
+.annotation-context-menu button {
+  padding: 4px 10px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.annotation-context-menu button:hover,
+.annotation-context-menu button:focus-visible {
+  background: var(--surface-raised);
+  outline: none;
+}

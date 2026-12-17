@@ -47,8 +47,9 @@ const HOTKEY_GROUPS = [
       description: 'Move it by a tenth of a pixel, where the layer allows fractional coordinates' },
     { keys: [['Delete']], description: 'Delete the selection' },
     { keys: [['Esc']], description: 'Clear the selection' },
-    { keys: [['CommandOrControl', 'Z']], description: 'Undo' },
-    { keys: [['Shift', 'CommandOrControl', 'Z']], description: 'Redo' },
+    { keys: [['CommandOrControl', 'Z']], description: 'Undo, going to the frame of what it changed' },
+    { keys: [['Shift', 'CommandOrControl', 'Z']], description: 'Redo, going to the frame of what it changed' },
+    { keys: [['Right-click']], description: 'On another frame\'s annotation: go to its frame, or delete it' },
   ] },
   { name: 'Copying to other frames', hotkeys: [
     { keys: [['CommandOrControl', 'C'], ['CommandOrControl', 'V']],

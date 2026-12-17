@@ -62,7 +62,8 @@ function median(values) {
  * Set up tracking mode and its controls.
  *
  * @param {HTMLElement} button  The tool rail's button for it.
- * @returns {{isActive: boolean, toggle: function, stop: function, deferStep: function}}
+ * @returns {{isActive: boolean, toggle: function, stop: function, deferStep: function,
+ *   followsHistory: function, leaveFrameAlone: function}}
  */
 export function initializeTracking(app, button) {
   /* What is being tracked, or null:
@@ -467,9 +468,10 @@ export function initializeTracking(app, button) {
       on, with it selected. */
   function followHistory(action, command) {
     const journey = session.journeys.get(command);
-    if (!journey || app.isPlaying || app.isScrubbing) return;
+    if (!journey || app.isScrubbing) return;
     const frame = action === 'undo' ? journey.from : action === 'redo' ? journey.to : null;
     if (frame === null || partsOn(frame).length === 0) return;
+    if (app.isPlaying) app.pausePlayback();
     session.waitingSteps = 0;
     if (app.currentFrame !== frame) app.seekToFrame(frame);
     session.subject.select(frame);
@@ -564,5 +566,25 @@ export function initializeTracking(app, button) {
   });
   reflect();
 
-  return { get isActive() { return session !== null; }, toggle, stop: () => stop(), deferStep };
+  /** Whether undoing or redoing this command is followed here (it made a
+      copy while tracking is on), so nothing else should move the timeline. */
+  function followsHistory(command) {
+    return Boolean(session?.journeys.has(command));
+  }
+
+  /** Treat this frame as dealt with, so arriving on it adds no copy and keeps
+      the selection: for undo and redo, which go to a frame to show what they
+      changed, and must not make a new step there (that would end redo). */
+  function leaveFrameAlone(frame) {
+    if (!session) return;
+    session.handledFrame = frame;
+    session.waitingSteps = 0;
+    session.bar.setNote('');
+    latestArrival += 1;
+  }
+
+  return {
+    get isActive() { return session !== null; },
+    toggle, stop: () => stop(), deferStep, followsHistory, leaveFrameAlone,
+  };
 }

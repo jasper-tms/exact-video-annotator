@@ -287,7 +287,10 @@ is `js/ui/tracking-bar.js`). The copy and its alignment are one undo step.
   copy therefore brings back the one before it, and that frame gets no other
   copy while tracking is on. Undoing a copy is different: it goes back to the
   frame the copy was made from and selects the annotation there (redoing goes
-  forward again), and the copy's frame gets it again when visited again. The
+  forward again), and the copy's frame gets it again when visited again.
+  `js/undo-navigation.js`, which shows what every other undo and redo changed,
+  leaves these steps alone (see the undo history below). A frame that undo or
+  redo goes to gets no copy until it is visited again, so redo still works. The
   two are told apart by the `action` of the undo history's `history-changed`
   event.
 - The image is compared with the last frame on which the user placed or
@@ -479,6 +482,23 @@ undoHistory.canUndo; undoHistory.canRedo;
 ```
 
 `main.js` listens for `'history-changed'` and re-renders (marking unsaved changes).
+Just before an undo or redo changes anything, `'history-changing'` is
+dispatched with the same `{ action, command }` detail.
+
+`js/undo-navigation.js` uses the two to show what an undo or redo changed. It
+compares every annotation layer's items before and after (so commands, plugins'
+included, never say what they touch). The affected items are those that
+appeared, disappeared or changed in any way. Each covers its `frame`, or an
+event's frames from `startFrame` to `endFrame`, as before the step and as
+after it (so undoing the end of a range stays where the range ended). If an
+affected item covers the frame on screen, the frame stays; otherwise it goes
+to the nearest frame one covers, pausing playback first. It selects the item
+only when exactly one was affected, it still exists, and its layer
+`isEditable`; otherwise it clears a selection left on an item that is gone.
+Steps that touch no item change nothing, and so does `execute`. Undoing or
+redoing a tracking copy is left to tracking mode (`tracking.followsHistory`,
+see "Tracking mode"), and a frame gone to while tracking is left as it is
+(`tracking.leaveFrameAlone`), as a new step there would end redo.
 
 ### `js/tools/…` — tool objects
 
@@ -634,6 +654,12 @@ app events; they never poll.
   annotations; sortable; click a row to select + jump to its frame; per-row
   delete. Scrolled out of view, it waits for a pause in the changes before
   rebuilding its rows.
+- `js/ui/annotation-context-menu.js` — right-clicking an annotation of another
+  frame on the canvas (the first hit across the visible coordinates layers,
+  the active one first) opens a tiny menu: "Go to frame" (seek, pausing
+  playback, and select it) and "Delete" (`layer.commandDeleteItem`, undoable).
+  Anything else right-clicked opens nothing. It closes on Escape, a press
+  outside it, the wheel, and any frame or document change.
 - `js/ui/class-manager.js` — edit the selected layer's label registry: a
   coordinates layer's `classes` (and pick `layer.activeClassId`, the class
   newly drawn items on that layer get — UI state, not saved) or a frames
@@ -918,7 +944,7 @@ drive it with synthetic edges and stripes.
 | `s` | select the vertex (point, or line/polyline corner) nearest the cursor on the active coordinates layer, as if clicked — only when it is within 60 screen pixels and less than half as far as the next-nearest vertex, else deselect. The current frame's vertices are searched first; other frames' are searched only when none of the current frame's is within 60 pixels. Vertices at zero opacity or outside the visible canvas are ignored. An event type or plugin bound to `s` takes precedence |
 | `Delete`/`Backspace` | delete selected item (or selected vertex) — works in any tool |
 | `Escape` | commit an in-progress line/polyline as an open shape (or cancel outright if too few vertices), else stop tracking mode, else clear the selection |
-| `Cmd/Ctrl+Z`, `Shift+Cmd/Ctrl+Z` | undo, redo |
+| `Cmd/Ctrl+Z`, `Shift+Cmd/Ctrl+Z` | undo, redo — each goes to the frame of what it changed and selects it (`js/undo-navigation.js`) |
 | `Cmd/Ctrl+C`, `Cmd/Ctrl+V` | copy the selected point, line or polyline, and paste it onto the current frame (unless the active plugin layer has its own copy and paste) |
 | `Ctrl+A` | after a paste, while the align box is up: align in the first way it offers |
 | `t` | turn tracking mode on (for the selected annotation) and off, or accept the annotation as it is while tracking is paused; `Shift`+`t` tracks everything the layer can track at once (every court, in the court plugin). An event type or plugin bound to `t` takes precedence |

@@ -429,7 +429,8 @@ export class Viewer extends EventTarget {
     });
 
     canvas.addEventListener('contextmenu', (event) => {
-      // Right-click is reserved for tools (for example, closing a polyline).
+      // No browser menu on the canvas: right-clicking another frame's
+      // annotation opens the app's own (js/ui/annotation-context-menu.js).
       event.preventDefault();
     });
   }

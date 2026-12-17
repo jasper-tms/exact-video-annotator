@@ -34,6 +34,7 @@ import { initializeLayerTabs } from './ui/layer-tabs.js';
 import { initializeFirstScreenFit } from './ui/first-screen-fit.js';
 import { initializeLayerDetail } from './ui/layer-detail.js';
 import { initializeAnnotationsTable } from './ui/annotations-table.js';
+import { initializeAnnotationContextMenu } from './ui/annotation-context-menu.js';
 import { initializeClassManager } from './ui/class-manager.js';
 import { initializeToasts } from './ui/toasts.js';
 import { initializeHelpModal } from './ui/help-modal.js';
@@ -46,6 +47,7 @@ import { drawPixelGrid } from './pixel-grid.js';
 import { copySelectedAnnotation, pasteCopiedAnnotation } from './annotation-clipboard.js';
 import { alignWithShortcut } from './alignment/align-after-paste.js';
 import { initializeTracking } from './alignment/track.js';
+import { initializeUndoNavigation } from './undo-navigation.js';
 
 // examine.video (and its subdomains, e.g. www.examine.video) is the live site,
 // so index.html is written with its name, "Video Examiner", and shows it from
@@ -1413,6 +1415,7 @@ initializeLayerTabs(app, document.getElementById('layer-tabs-container'));
 initializeLayerDetail(app, document.getElementById('layer-detail-container'));
 initializeClassManager(app, document.getElementById('class-manager-container'));
 initializeAnnotationsTable(app, document.getElementById('annotations-table-container'));
+initializeAnnotationContextMenu(app, stageCanvas);
 initializeSettingsModal(app, document.getElementById('settings-button'));
 initializeHelpModal(app, document.getElementById('help-button'));
 initializeAccountControl(app, document.getElementById('account-control'),
@@ -2488,6 +2491,10 @@ app.addEventListener('annotation-mode-changed', reflectAnnotationMode);
 reflectAnnotationMode();
 
 const tracking = initializeTracking(app, document.getElementById('tracking-toggle'));
+initializeUndoNavigation(app, {
+  isNavigatedElsewhere: (command) => tracking.followsHistory(command),
+  beforeGoingToFrame: (frame) => tracking.leaveFrameAlone(frame),
+});
 
 /* ---------- Sliding panel toggle (bottom of the tool rail) ---------- */
 
