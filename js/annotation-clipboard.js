@@ -3,14 +3,23 @@
 // the current frame. Pasting onto another frame then offers to align it with
 // the image (see alignment/align-after-paste.js).
 //
-// The copy lives in the page, not on the system clipboard. A plugin layer with
-// a copy and paste of its own claims the keys first (see main.js).
+// The copy lives in the page. A line of text describing it goes on the system
+// clipboard, replacing what was there, so that whichever was copied last, this
+// or a file elsewhere, is what gets pasted (see the paste listener in main.js).
+// A plugin layer with a copy and paste of its own claims the keys first.
 
 import { newId } from './document.js';
 import { captureForAlignment, offerAlignment } from './alignment/align-after-paste.js';
 
-// { kind, name, metadata, label, worldVertices, labelClass, capture }, or null.
+// { kind, name, metadata, label, worldVertices, labelClass, capture,
+// isOnSystemClipboard }, or null.
 let copied = null;
+
+/** Whether an annotation is copied but the system clipboard was not told, so
+    what is on it may be older. */
+export function isCopiedAnnotationOnlyInPage() {
+  return copied !== null && !copied.isOnSystemClipboard;
+}
 
 /** Copy the selected annotation. Returns whether there was one. */
 export function copySelectedAnnotation(app) {
@@ -28,8 +37,13 @@ export function copySelectedAnnotation(app) {
     labelClass: layer.findClass(item.classId),
     worldVertices: item.vertices.map(([x, y]) => app.worldFromLocal(layer, { x, y })),
     capture,
+    isOnSystemClipboard: false,
   };
   const from = item.frame === null ? '' : ` from frame ${item.frame}`;
+  const justCopied = copied;
+  // Absent on an insecure (plain http) page, and the browser may refuse.
+  navigator.clipboard?.writeText(`Video Examiner annotation: ${item.kind}${from}`)
+    .then(() => { justCopied.isOnSystemClipboard = true; }, () => {});
   const warning = capture.problem && app.engine
     ? ` Aligning it after pasting won't be possible, because ${capture.problem}.` : '';
   app.showToast(`Copied the ${item.kind}${from}.${warning}`);

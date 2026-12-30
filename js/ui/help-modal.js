@@ -19,6 +19,10 @@ const COMMAND_OR_CONTROL = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 
 // what it does. Plugins list theirs in the same form (`hotkeys` in their
 // description). 'CommandOrControl' is shown as what the user's computer has.
 const HOTKEY_GROUPS = [
+  { name: 'Opening files', hotkeys: [
+    { keys: [['CommandOrControl', 'V']],
+      description: 'Open a copied video or image, or the one at a copied web address' },
+  ] },
   { name: 'Moving through the video', hotkeys: [
     { keys: [['Space']], description: 'Play or pause' },
     { keys: [['←'], ['→']], description: 'Step one frame back or forward' },

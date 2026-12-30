@@ -44,7 +44,10 @@ import { initializeSync } from './sync/sync-engine.js';
 import { getSecondMediaBehavior, setSecondMediaBehavior } from './second-media-preference.js';
 import { promptForSecondMediaChoice } from './ui/second-media-prompt.js';
 import { drawPixelGrid } from './pixel-grid.js';
-import { copySelectedAnnotation, pasteCopiedAnnotation } from './annotation-clipboard.js';
+import {
+  copySelectedAnnotation, isCopiedAnnotationOnlyInPage, pasteCopiedAnnotation,
+} from './annotation-clipboard.js';
+import { addressFromText, lookUpAddress } from './media-address.js';
 import { alignWithShortcut } from './alignment/align-after-paste.js';
 import { initializeTracking } from './alignment/track.js';
 import { initializeUndoNavigation } from './undo-navigation.js';
@@ -2750,21 +2753,60 @@ document.getElementById('export-annotations-button').addEventListener('click', (
   app.setHasUnsavedChanges(false);
 });
 
-/* ---------- Drag and drop ---------- */
+/* ---------- Drag and drop, and paste ---------- */
+
+/** Open a dropped or pasted file: annotations from a .json, else media. */
+async function openFile(file) {
+  if (file.name.toLowerCase().endsWith('.json')) await importAnnotationsFile(file);
+  else loadMediaIntoWorkspace(file, { name: file.name, sizeBytes: file.size },
+    await mediaKindOf(file));
+}
 
 stageContainer.addEventListener('dragover', (event) => {
   event.preventDefault();
   stageContainer.classList.add('drag-over');
 });
 stageContainer.addEventListener('dragleave', () => stageContainer.classList.remove('drag-over'));
-stageContainer.addEventListener('drop', async (event) => {
+stageContainer.addEventListener('drop', (event) => {
   event.preventDefault();
   stageContainer.classList.remove('drag-over');
   const file = event.dataTransfer?.files?.[0];
-  if (!file) return;
-  if (file.name.toLowerCase().endsWith('.json')) await importAnnotationsFile(file);
-  else loadMediaIntoWorkspace(file, { name: file.name, sizeBytes: file.size },
-    await mediaKindOf(file));
+  if (file) openFile(file);
+});
+
+/** Open the video or image at a pasted web address. */
+async function openAddress(address) {
+  try {
+    const { name, type, source } = await lookUpAddress(address);
+    if (typeof source !== 'string') {
+      await openFile(source);
+    } else if (isImageFile({ name, type })) {
+      const blob = await (await fetch(source)).blob();
+      await openFile(new File([blob], name, { type }));
+    } else {
+      await loadMediaIntoWorkspace(source, { name, sizeBytes: null }, 'video');
+    }
+  } catch (error) {
+    app.showToast(error?.message ?? String(error), { kind: 'error', dismissOnMediaLoad: true });
+  }
+}
+
+// Whatever was copied last is pasted: a file (copied in the file manager, or an
+// image copied from a web page), the address of one, or an annotation. Copying
+// an annotation replaces what is on the system clipboard, so a file or address
+// found there is newer; where that was not possible, the annotation wins while
+// media is open.
+window.addEventListener('paste', (event) => {
+  if (app.isTypingTarget(event) || document.querySelector('dialog[open]')) return;
+  const file = event.clipboardData?.files?.[0];
+  const address = addressFromText(event.clipboardData?.getData('text/plain'));
+  if ((file || address) && (app.mediaLayers.length === 0 || !isCopiedAnnotationOnlyInPage())) {
+    event.preventDefault();
+    if (file) openFile(file);
+    else openAddress(address);
+  } else if (pasteCopiedAnnotation(app)) {
+    event.preventDefault();
+  }
 });
 
 /* ---------- Buttons: no lingering focus ring after a mouse click ----------
@@ -2799,10 +2841,12 @@ window.addEventListener('keydown', (event) => {
     }
     // Plugins may claim other Command/Control shortcuts (the court plugin's
     // copy and paste, say) before the app's own copy and paste; any left alone
-    // stay the browser's.
+    // stay the browser's. Pasting is left to the paste listener above, except
+    // Control+V on a Mac, where browsers paste only on Command+V.
     if (app.runKeyHandlers(event)
         || (event.key === 'c' && !event.shiftKey && copySelectedAnnotation(app))
-        || (event.key === 'v' && !event.shiftKey && pasteCopiedAnnotation(app))) event.preventDefault();
+        || (event.key === 'v' && !event.shiftKey && event.ctrlKey && /Mac/.test(navigator.platform)
+          && pasteCopiedAnnotation(app))) event.preventDefault();
     return;
   }
 

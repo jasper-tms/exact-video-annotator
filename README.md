@@ -118,6 +118,13 @@ against `shifting_texture.mp4`, whose frames are one texture shifted by known
 fractions of a pixel.
 
 ```sh
+node test/paste-file-test.mjs
+```
+
+Pasting a copied image, video or annotations file, or the web address of one,
+opens it, and of a file and an annotation the one copied last is pasted.
+
+```sh
 node test/track-test.mjs
 ```
 

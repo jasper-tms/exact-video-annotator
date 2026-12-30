@@ -235,6 +235,13 @@ layer.trackingSubject({ selection, all });
 `main.js` offers these keys to plugins first, so a plugin layer can have its
 own copy and paste.
 
+Whatever was copied last is pasted. Copying an annotation also writes a line of
+text to the system clipboard, so a file or web address found there by the
+`paste` listener in `js/main.js` must be newer than the annotation. If that
+write was refused, the annotation wins while media is open. A pasted address
+(`js/media-address.js`) is streamed when its server answers range requests and
+downloaded whole otherwise; either way the site must allow cross-origin reads.
+
 After a paste onto another frame, `offerAlignment`
 (`js/alignment/align-after-paste.js`) floats **one** box above what was pasted,
 with a button for each way to align it with the image, in case the camera moved
@@ -946,6 +953,7 @@ drive it with synthetic edges and stripes.
 | `Escape` | commit an in-progress line/polyline as an open shape (or cancel outright if too few vertices), else stop tracking mode, else clear the selection |
 | `Cmd/Ctrl+Z`, `Shift+Cmd/Ctrl+Z` | undo, redo — each goes to the frame of what it changed and selects it (`js/undo-navigation.js`) |
 | `Cmd/Ctrl+C`, `Cmd/Ctrl+V` | copy the selected point, line or polyline, and paste it onto the current frame (unless the active plugin layer has its own copy and paste) |
+| `Cmd/Ctrl+V` | paste whatever was copied last: an annotation (above), a file (from the file manager, or an image copied from a web page), or the web address of a video or image. Files open exactly as dropping them would |
 | `Ctrl+A` | after a paste, while the align box is up: align in the first way it offers |
 | `t` | turn tracking mode on (for the selected annotation) and off, or accept the annotation as it is while tracking is paused; `Shift`+`t` tracks everything the layer can track at once (every court, in the court plugin). An event type or plugin bound to `t` takes precedence |
 | `?` | open the Help window, which lists these keys for users (`js/ui/help-modal.js`). An event type or plugin bound to `?` takes precedence |
