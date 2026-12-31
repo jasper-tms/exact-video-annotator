@@ -115,10 +115,11 @@ until October 2026); getting a fresh one re-runs the OAuth popup (fast, since
 GitHub auto-approves an already-authorized app). A browser blocks a popup that
 no click started, so the app cannot renew on its own: when the installed list
 holds private plugins and the token is missing, expired or refused (HTTP 401),
-it skips those plugins without an error and opens Settings with a "Reconnect
-GitHub" banner, and opening a document whose layers need a missing plugin asks
-first (log in, reconnect GitHub, or add the plugin) before falling back to
-plain layers. Making it silent — the plugins list loading already-authorized on every
+it skips those plugins without an error and shows a small "Reconnect GitHub"
+box that closes itself once connected (Settings has the same offer as a
+banner), and opening a document whose layers need a missing plugin asks first
+(log in, reconnect GitHub, or add the plugin) before falling back to plain
+layers. Making it silent — the plugins list loading already-authorized on every
 visit — is the planned v2 (see "Future: permanent authorization"), not built.
 
 ## Where the code lives

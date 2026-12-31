@@ -20,6 +20,7 @@ import {
   loadPluginFromUrl, GitHubConnectionNeededError, rememberedPluginName, rememberedPluginUrl,
 } from './plugins/plugin-loader.js';
 import { displayPluginAddress } from './plugins/private-github-loader.js';
+import { showGitHubReconnectPrompt } from './ui/github-reconnect-prompt.js';
 import { resolveMissingPlugins } from './ui/missing-plugins-prompt.js';
 import { getInstalledPlugins, subscribeInstalledPlugins }
   from './sync/installed-plugins-preference.js';
@@ -1511,13 +1512,12 @@ function missingPluginsOf(annotationDocument) {
 }
 
 /** Private plugins in the installed list are waiting for a GitHub connection.
-    A browser blocks a popup no click started, so open Settings, whose banner
-    asks to reconnect — once per visit, and not over another open dialog (the
+    Ask to reconnect — once per visit, and not over another open dialog (the
     missing-plugins box makes the same offer itself). */
 function offerGitHubReconnect() {
   if (offeredGitHubReconnect || document.querySelector('dialog[open]')) return;
   offeredGitHubReconnect = true;
-  app.openSettings();
+  showGitHubReconnectPrompt(app);
 }
 
 function loadInstalledPlugins() {

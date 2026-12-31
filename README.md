@@ -81,6 +81,14 @@ A plugin from a `?plugin=` link wins over an installed plugin with the same id,
 whichever of the two finishes loading first.
 
 ```sh
+node test/github-reconnect-test.mjs
+```
+
+The box offering to reconnect GitHub when private plugins cannot load: it closes
+by itself once connected, and stays for another try if the popup is cancelled.
+GitHub and the plugin server are stand-ins.
+
+```sh
 node test/load-failure-message-test.mjs
 ```
 

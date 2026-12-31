@@ -806,10 +806,11 @@ Where plugins load from:
   a fresh session-token URL, and Settings shows them as their github.com
   folder. The session lasts 7 days. Without a live one (never connected here,
   expired, or refused with HTTP 401) they fail with a
-  `GitHubConnectionNeededError`, which is not reported as an error: Settings
-  opens once per visit with a "Reconnect GitHub" banner (a popup needs a click,
-  so the app cannot reconnect on its own), and reconnecting fires
-  `plugin-sources-changed`, which retries them.
+  `GitHubConnectionNeededError`, which is not reported as an error: once
+  per visit a small box (`js/ui/github-reconnect-prompt.js`) offers a "Reconnect
+  GitHub" button (a popup needs a click, so the app cannot reconnect on its
+  own). Reconnecting there, or from the banner in Settings, fires
+  `plugin-sources-changed`, which retries them and closes the box.
 
 Any other URL is fetched as is, so its host must send CORS headers allowing
 this app's origin. A layer made by a loaded plugin records the plugin's folder
